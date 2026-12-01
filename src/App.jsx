@@ -7,6 +7,7 @@ import { LandingPage } from './components/landing/LandingPage.jsx';
 import { HotelDashboard } from './components/hotel/HotelDashboard.jsx';
 import { NgoDashboard } from './components/ngo/NgoDashboard.jsx';
 import { AuthModal } from './components/auth/AuthModal.jsx';
+import { AssistantWidget } from './components/chat/AssistantWidget.jsx';
 import { filterNotificationsForView } from './engine/notificationEngine.js';
 
 const AdminDashboard = lazy(() =>
@@ -139,6 +140,8 @@ function FoodBridgeShell() {
         store={store}
         onToast={showToast}
       />
+
+      <AssistantWidget store={store} onToast={showToast} />
 
       {/* Toast Container */}
       <div className="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0">
