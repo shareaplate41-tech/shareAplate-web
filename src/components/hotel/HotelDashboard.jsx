@@ -7,9 +7,7 @@ import {
   Clock,
   MapPin,
   AlertTriangle,
-  UserPlus,
   Settings,
-  ShieldAlert,
   Sparkles,
   Utensils,
   Camera,
@@ -73,18 +71,15 @@ function compressPhotoToDataUrl(file) {
 export function HotelDashboard({
   store,
   selectedHotelId,
-  setSelectedHotelId,
   onToast,
 }) {
   const {
     state,
     simTimeStr,
-    registerHotel,
     updateHotelProfile,
     createSurplusListing,
     confirmActualQuantity,
     expandRadiusManually,
-    testDoubleAllocationGuard,
   } = store;
 
   const activeHotel =
@@ -92,23 +87,25 @@ export function HotelDashboard({
 
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [showProfileModal, setShowProfileModal] = useState(false);
-  const [showRegisterModal, setShowRegisterModal] = useState(false);
   const [confirmListing, setConfirmListing] = useState(null);
   const [inspectListingId, setInspectListingId] = useState(null);
 
   const hotelListings = useMemo(
-    () => state.listings.filter((l) => l.hotelId === activeHotel.id),
-    [state.listings, activeHotel.id]
+    () => (activeHotel ? state.listings.filter((l) => l.hotelId === activeHotel.id) : []),
+    [state.listings, activeHotel]
   );
 
   const hotelAllocs = useMemo(
-    () => state.allocations.filter((a) => a.hotelId === activeHotel.id),
-    [state.allocations, activeHotel.id]
+    () => (activeHotel ? state.allocations.filter((a) => a.hotelId === activeHotel.id) : []),
+    [state.allocations, activeHotel]
   );
 
   const hotelNotifications = useMemo(
-    () => filterNotificationsForView(state.notifications, 'hotel', activeHotel.id),
-    [state.notifications, activeHotel.id]
+    () =>
+      activeHotel
+        ? filterNotificationsForView(state.notifications, 'hotel', activeHotel.id)
+        : [],
+    [state.notifications, activeHotel]
   );
 
   const stats = useMemo(() => {
@@ -131,15 +128,15 @@ export function HotelDashboard({
 
   // Create Listing form state
   const [newForm, setNewForm] = useState({
-    title: 'Grand Banquet Dinner Surplus (Rice, Curry & Bread)',
+    title: '',
     foodCategory: 'Prepared Meals',
-    expectedQuantity: 100,
+    expectedQuantity: 50,
     preparedTime: '19:00',
     availableFrom: '20:30',
-    closingTime: activeHotel.closingTime,
+    closingTime: activeHotel?.closingTime || '22:30',
     collectionDeadline: '22:30',
-    location: activeHotel.address,
-    notes: 'Hygienically packed in food-grade cambros. Independent safety verified.',
+    location: activeHotel?.address || '',
+    notes: '',
     photoUrl: '',
     hygienicStorage: true,
     safeTemperature: true,
@@ -149,18 +146,15 @@ export function HotelDashboard({
 
   const openNewListingModal = () => {
     setNewForm({
-      title:
-        activeHotel.id === 'hotel-a'
-          ? 'Evening Banquet Surplus Meals (100 Portions)'
-          : `${activeHotel.name.split('—')[0].trim()} Surplus Batch`,
+      title: `${activeHotel.name.split('—')[0].trim()} Surplus Batch`,
       foodCategory: activeHotel.primaryCategories[0] || 'Prepared Meals',
-      expectedQuantity: activeHotel.id === 'hotel-a' ? 100 : 60,
+      expectedQuantity: activeHotel.typicalDailySurplus || 60,
       preparedTime: '19:00',
       availableFrom: simTimeStr,
       closingTime: activeHotel.closingTime,
       collectionDeadline: '22:30',
       location: activeHotel.address,
-      notes: 'Stored in insulated containers. Staff ready at service entrance.',
+      notes: 'Stored in insulated food-grade containers.',
       photoUrl: '',
       hygienicStorage: true,
       safeTemperature: true,
@@ -183,13 +177,13 @@ export function HotelDashboard({
     }
   };
 
-  const handleCreateSubmit = (e) => {
+  const handleCreateSubmit = async (e) => {
     e.preventDefault();
     if (!newForm.hygienicStorage || !newForm.safeTemperature || !newForm.independentlyCheckedByHotel) {
       onToast('Complete the independent food safety preparation checks first.', 'warning');
       return;
     }
-    const id = createSurplusListing({
+    const res = await createSurplusListing({
       hotelId: activeHotel.id,
       title: newForm.title,
       foodCategory: newForm.foodCategory,
@@ -208,12 +202,12 @@ export function HotelDashboard({
         independentlyCheckedByHotel: newForm.independentlyCheckedByHotel,
       },
     });
-    if (!id) {
-      onToast('Please enter a valid batch title, pickup location, and positive meal quantity.', 'warning');
+    if (!res?.ok) {
+      onToast(res?.message || 'Please enter a valid batch title, pickup location, and positive meal quantity.', 'warning');
       return;
     }
     setShowCreateModal(false);
-    setInspectListingId(id);
+    setInspectListingId(res.listingId);
     onToast(
       `Listed ${newForm.expectedQuantity} expected meals. Matching engine dispatched NGO offers!`,
       'success'
@@ -230,18 +224,18 @@ export function HotelDashboard({
     setActualSafetyOk(true);
   };
 
-  const handleConfirmActualSubmit = (e) => {
+  const handleConfirmActualSubmit = async (e) => {
     e.preventDefault();
     if (!actualSafetyOk) {
       onToast('Confirm physical kitchen safety check before confirming pickup quantity.', 'warning');
       return;
     }
-    const res = confirmActualQuantity(confirmListing.id, Number(actualQtyInput), {
+    const res = await confirmActualQuantity(confirmListing.id, Number(actualQtyInput), {
       ...confirmListing.safetyChecklist,
       independentlyCheckedByHotel: true,
     });
-    if (!res.ok) {
-      onToast(res.message, 'danger');
+    if (!res?.ok) {
+      onToast(res?.message || 'Unable to confirm quantity.', 'danger');
       return;
     }
     setConfirmListing(null);
@@ -259,18 +253,18 @@ export function HotelDashboard({
   };
 
   // Profile Edit State
-  const [profileForm, setProfileForm] = useState(activeHotel);
+  const [profileForm, setProfileForm] = useState(activeHotel || {});
   const openEditProfile = () => {
     setProfileForm(activeHotel);
     setShowProfileModal(true);
   };
-  const handleSaveProfile = (e) => {
+  const handleSaveProfile = async (e) => {
     e.preventDefault();
     if (!profileForm.name?.trim() || !profileForm.neighborhood?.trim() || !profileForm.address?.trim() || !profileForm.contactName?.trim()) {
       onToast('Please fill all required hotel profile fields.', 'warning');
       return;
     }
-    updateHotelProfile(activeHotel.id, {
+    await updateHotelProfile(activeHotel.id, {
       ...profileForm,
       name: profileForm.name.trim(),
       neighborhood: profileForm.neighborhood.trim(),
@@ -281,41 +275,6 @@ export function HotelDashboard({
     });
     setShowProfileModal(false);
     onToast('Hotel donor profile updated.', 'success');
-  };
-
-  // Register New Hotel State
-  const [regForm, setRegForm] = useState({
-    name: '',
-    neighborhood: CITY_ZONES[0].name,
-    address: '',
-    contactName: '',
-    phone: '',
-    closingTime: '22:30',
-    typicalDailySurplus: 70,
-    primaryCategories: ['Prepared Meals'],
-    coordinates: CITY_ZONES[0].coordinates,
-  });
-  const handleRegisterHotel = (e) => {
-    e.preventDefault();
-    const created = registerHotel(regForm);
-    if (!created) {
-      onToast('Please enter valid non-empty hotel details.', 'warning');
-      return;
-    }
-    setSelectedHotelId(created.id);
-    setShowRegisterModal(false);
-    setRegForm({
-      name: '',
-      neighborhood: CITY_ZONES[0].name,
-      address: '',
-      contactName: '',
-      phone: '',
-      closingTime: '22:30',
-      typicalDailySurplus: 70,
-      primaryCategories: ['Prepared Meals'],
-      coordinates: CITY_ZONES[0].coordinates,
-    });
-    onToast(`Registered new donor: ${created.name}`, 'success');
   };
 
   const inspectedListing = state.listings.find((l) => l.id === inspectListingId);
@@ -332,9 +291,17 @@ export function HotelDashboard({
     return { ...evalRes, quantities: q, split };
   }, [inspectedListing, state.ngos, state.allocations, state.offers]);
 
+  if (!activeHotel) {
+    return (
+      <div className="p-8 text-center text-sm text-slate-500">
+        Loading your hotel portal...
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-6">
-      {/* Top Bar: Hotel Selector + Actions */}
+      {/* Top Bar: Signed-In Hotel Info + Actions */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 bg-white p-5 rounded-2xl border border-slate-200 shadow-xs">
         <div className="flex items-start sm:items-center gap-3.5">
           <div className="w-11 h-11 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-700 flex items-center justify-center shrink-0">
@@ -342,21 +309,12 @@ export function HotelDashboard({
           </div>
           <div>
             <div className="flex flex-wrap items-center gap-2">
-              <label htmlFor="hotel-select" className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-                Active Donor Account:
-              </label>
-              <select
-                id="hotel-select"
-                value={activeHotel.id}
-                onChange={(e) => setSelectedHotelId(e.target.value)}
-                className="text-sm font-bold text-slate-900 bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1 focus:outline-none focus:ring-2 focus:ring-emerald-500"
-              >
-                {state.hotels.map((h) => (
-                  <option key={h.id} value={h.id}>
-                    {h.name} ({h.neighborhood})
-                  </option>
-                ))}
-              </select>
+              <h1 className="text-base sm:text-lg font-bold text-slate-900">
+                {activeHotel.name}
+              </h1>
+              <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+                {activeHotel.neighborhood}
+              </span>
             </div>
             <p className="text-xs text-slate-500 mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
               <span className="inline-flex items-center gap-1">
@@ -379,13 +337,6 @@ export function HotelDashboard({
           >
             <Settings className="w-3.5 h-3.5" />
             Manage Profile
-          </button>
-          <button
-            onClick={() => setShowRegisterModal(true)}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 cursor-pointer"
-          >
-            <UserPlus className="w-3.5 h-3.5" />
-            Register Hotel
           </button>
           <button
             onClick={openNewListingModal}
@@ -624,12 +575,12 @@ export function HotelDashboard({
                       listing.status !== 'unclaimed' &&
                       listing.searchRadiusKm < 35 && (
                         <button
-                          onClick={() => {
-                            const res = expandRadiusManually(listing.id);
-                            if (res.ok) {
+                          onClick={async () => {
+                            const res = await expandRadiusManually(listing.id);
+                            if (res?.ok) {
                               onToast(`Expanded search radius to ${res.nextRadius} km.`, 'info');
                             } else {
-                              onToast(res.message, 'warning');
+                              onToast(res?.message || 'Unable to expand radius.', 'warning');
                             }
                           }}
                           className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 cursor-pointer"
@@ -638,24 +589,6 @@ export function HotelDashboard({
                           Expand Radius
                         </button>
                       )}
-
-                    {!listing.unallocatedExpired &&
-                      listing.status !== 'unclaimed' &&
-                      listing.status !== 'collected' && (
-                      <button
-                        onClick={() => {
-                          const res = testDoubleAllocationGuard(listing.id);
-                          if (res && !res.ok) {
-                            onToast(res.message, 'warning');
-                          }
-                        }}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-white hover:bg-rose-50 text-rose-700 border border-rose-200 cursor-pointer ml-auto"
-                        title="Simulate claiming more than remaining meals to verify double-allocation protection"
-                      >
-                        <ShieldAlert className="w-3.5 h-3.5" />
-                        Test Double-Alloc Guard
-                      </button>
-                    )}
                   </div>
                 </Card>
               );
@@ -1276,160 +1209,6 @@ export function HotelDashboard({
               className="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer"
             >
               Save Profile
-            </button>
-          </div>
-        </form>
-      </Modal>
-
-      {/* Modal: Register New Hotel */}
-      <Modal
-        open={showRegisterModal}
-        onClose={() => setShowRegisterModal(false)}
-        title="Register New Hotel / Food Donor"
-      >
-        <form onSubmit={handleRegisterHotel} className="space-y-3">
-          <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">
-              Hotel / Restaurant Name
-            </label>
-            <input
-              required
-              placeholder="e.g. Lakefront Regency Kitchen"
-              value={regForm.name}
-              onChange={(e) => setRegForm({ ...regForm, name: e.target.value })}
-              className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
-            />
-          </div>
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
-                Area Zone (for Distance Matching)
-              </label>
-              <select
-                value={
-                  CITY_ZONES.find(
-                    (z) =>
-                      z.coordinates.lat === regForm.coordinates?.lat &&
-                      z.coordinates.lng === regForm.coordinates?.lng
-                  )?.name || CITY_ZONES[0].name
-                }
-                onChange={(e) => {
-                  const zone = CITY_ZONES.find((z) => z.name === e.target.value);
-                  if (zone) {
-                    setRegForm({
-                      ...regForm,
-                      neighborhood: zone.name.replace(/\s*\(.*\)$/, ''),
-                      coordinates: zone.coordinates,
-                    });
-                  }
-                }}
-                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
-              >
-                {CITY_ZONES.map((z) => (
-                  <option key={z.name} value={z.name}>
-                    {z.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
-                Closing Time
-              </label>
-              <input
-                type="time"
-                value={regForm.closingTime}
-                onChange={(e) =>
-                  setRegForm({ ...regForm, closingTime: e.target.value })
-                }
-                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
-              />
-            </div>
-          </div>
-          <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">
-              Street Address
-            </label>
-            <input
-              required
-              placeholder="e.g. 24 11th Main Road, Jayanagar"
-              value={regForm.address}
-              onChange={(e) => setRegForm({ ...regForm, address: e.target.value })}
-              className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
-            />
-          </div>
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
-                Contact Name
-              </label>
-              <input
-                required
-                placeholder="Duty Manager"
-                value={regForm.contactName}
-                onChange={(e) =>
-                  setRegForm({ ...regForm, contactName: e.target.value })
-                }
-                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
-                Phone
-              </label>
-              <input
-                required
-                placeholder="+91 98450 00000"
-                value={regForm.phone}
-                onChange={(e) => setRegForm({ ...regForm, phone: e.target.value })}
-                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
-              />
-            </div>
-          </div>
-          <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-              Primary Surplus Categories
-            </label>
-            <div className="flex flex-wrap gap-2">
-              {FOOD_CATEGORIES.map((cat) => {
-                const active = regForm.primaryCategories.includes(cat);
-                return (
-                  <button
-                    key={cat}
-                    type="button"
-                    onClick={() =>
-                      setRegForm({
-                        ...regForm,
-                        primaryCategories: active
-                          ? regForm.primaryCategories.filter((c) => c !== cat)
-                          : [...regForm.primaryCategories, cat],
-                      })
-                    }
-                    className={`px-2.5 py-1 rounded-lg text-xs font-medium border cursor-pointer ${
-                      active
-                        ? 'bg-emerald-600 text-white border-emerald-600'
-                        : 'bg-white text-slate-600 border-slate-300'
-                    }`}
-                  >
-                    {cat}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-          <div className="flex justify-end gap-2 pt-2">
-            <button
-              type="button"
-              onClick={() => setShowRegisterModal(false)}
-              className="px-4 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600 cursor-pointer"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              className="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer"
-            >
-              Register & Switch Account
             </button>
           </div>
         </form>

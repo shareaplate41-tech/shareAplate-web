@@ -6,7 +6,7 @@ import { NotificationDrawer } from './components/layout/NotificationDrawer.jsx';
 import { LandingPage } from './components/landing/LandingPage.jsx';
 import { HotelDashboard } from './components/hotel/HotelDashboard.jsx';
 import { NgoDashboard } from './components/ngo/NgoDashboard.jsx';
-import { ScenarioGuideDrawer } from './components/scenario/ScenarioGuideDrawer.jsx';
+import { AuthModal } from './components/auth/AuthModal.jsx';
 import { filterNotificationsForView } from './engine/notificationEngine.js';
 
 const AdminDashboard = lazy(() =>
@@ -17,11 +17,14 @@ const AdminDashboard = lazy(() =>
 
 function FoodBridgeShell() {
   const store = useFoodBridgeStore();
-  const [activeView, setActiveView] = useState('landing');
-  const [selectedHotelId, setSelectedHotelId] = useState('hotel-a');
-  const [selectedNgoId, setSelectedNgoId] = useState('ngo-a');
+  const { user, authLoading } = store;
+
+  const [authModal, setAuthModal] = useState({
+    open: false,
+    mode: 'login',
+    roleHint: 'hotel',
+  });
   const [showNotifications, setShowNotifications] = useState(false);
-  const [showScenarioGuide, setShowScenarioGuide] = useState(false);
   const [toasts, setToasts] = useState([]);
 
   const showToast = useCallback((message, type = 'info') => {
@@ -32,134 +35,108 @@ function FoodBridgeShell() {
     }, 5200);
   }, []);
 
-  const currentRoleForNotifs =
-    activeView === 'hotel' ? 'hotel' : activeView === 'ngo' ? 'ngo' : 'admin';
-  const currentEntityForNotifs =
-    activeView === 'hotel'
-      ? selectedHotelId
-      : activeView === 'ngo'
-      ? selectedNgoId
-      : null;
-
-  const visibleNotifications = useMemo(
-    () =>
-      filterNotificationsForView(
-        store.state.notifications,
-        currentRoleForNotifs,
-        currentEntityForNotifs
-      ),
-    [store.state.notifications, currentRoleForNotifs, currentEntityForNotifs]
-  );
+  const visibleNotifications = useMemo(() => {
+    if (!user) return [];
+    return filterNotificationsForView(
+      store.state.notifications,
+      user.role,
+      user.entityId || null
+    );
+  }, [store.state.notifications, user]);
 
   const unreadCount = useMemo(
     () => visibleNotifications.filter((n) => !n.read).length,
     [visibleNotifications]
   );
 
-  const handleNavigate = (view, opts = {}) => {
-    if (opts.hotelId) setSelectedHotelId(opts.hotelId);
-    if (opts.ngoId) setSelectedNgoId(opts.ngoId);
-    setActiveView(view);
-  };
-
-  const handleLaunchScenarioA = () => {
-    setSelectedHotelId('hotel-a');
-    setActiveView('hotel');
-    setShowScenarioGuide(true);
-    showToast(
-      'Opened Hotel A with Guided 10-Step Demo. Click "Execute Next Step" or run actions manually!',
-      'info'
-    );
+  const openAuth = (mode = 'login', roleHint = 'hotel') => {
+    setAuthModal({ open: true, mode, roleHint });
   };
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900 flex flex-col">
       <Navbar
-        activeView={activeView}
-        setActiveView={setActiveView}
+        user={user}
         simTimeStr={store.simTimeStr}
         unreadCount={unreadCount}
         onOpenNotifications={() => setShowNotifications(true)}
-        onAdvanceTime={(mins) => {
-          store.advanceSimulationTime(mins);
+        onOpenAuth={openAuth}
+        onLogout={() => {
+          store.logout();
+          setShowNotifications(false);
+          showToast('Signed out cleanly.', 'info');
+        }}
+        onAdvanceTime={async (mins) => {
+          await store.advanceSimulationTime(mins);
           showToast(
-            `Simulation clock advanced +${mins} mins. Reminders & deadline rules executed.`,
+            `Platform clock advanced +${mins} mins. Reminders & deadline rules executed.`,
             'info'
           );
         }}
-        onToggleScenarioGuide={() => setShowScenarioGuide((v) => !v)}
-        showScenarioGuide={showScenarioGuide}
-        onResetDemo={() => {
-          store.resetToSeed();
-          setSelectedHotelId('hotel-a');
-          setSelectedNgoId('ngo-a');
-          showToast('Demo state reset to initial seeded dataset.', 'info');
+        onResetDemo={async () => {
+          await store.resetToSeed();
+          showToast('Platform data reset to initial seeded dataset.', 'info');
         }}
       />
 
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6">
-        {activeView === 'landing' && (
+        {authLoading ? (
+          <div className="p-12 text-center text-sm text-slate-500">
+            Restoring your ShareAplate session...
+          </div>
+        ) : !user ? (
           <LandingPage
-            state={store.state}
-            onSelectView={setActiveView}
-            onOpenScenarioGuide={() => setShowScenarioGuide(true)}
-            onLaunchScenarioAQuick={handleLaunchScenarioA}
+            publicStats={store.publicStats}
+            onOpenAuth={openAuth}
           />
-        )}
-
-        {activeView === 'hotel' && (
+        ) : user.role === 'hotel' ? (
           <HotelDashboard
             store={store}
-            selectedHotelId={selectedHotelId}
-            setSelectedHotelId={setSelectedHotelId}
+            selectedHotelId={user.entityId}
             onToast={showToast}
           />
-        )}
-
-        {activeView === 'ngo' && (
+        ) : user.role === 'ngo' ? (
           <NgoDashboard
             store={store}
-            selectedNgoId={selectedNgoId}
-            setSelectedNgoId={setSelectedNgoId}
+            selectedNgoId={user.entityId}
             onToast={showToast}
           />
-        )}
-
-        {activeView === 'admin' && (
+        ) : (
           <Suspense
             fallback={
               <div className="p-8 text-center text-sm text-slate-500">
-                Loading Admin Control Tower & Analytics...
+                Loading Admin Control Tower &amp; Analytics...
               </div>
             }
           >
-            <AdminDashboard store={store} />
+            <AdminDashboard store={store} onToast={showToast} />
           </Suspense>
         )}
       </main>
 
-      <NotificationDrawer
-        open={showNotifications}
-        onClose={() => setShowNotifications(false)}
-        notifications={visibleNotifications}
-        onMarkRead={store.markNotificationRead}
-        onMarkAllRead={() =>
-          store.markAllNotificationsRead(currentRoleForNotifs, currentEntityForNotifs)
-        }
-        roleLabel={
-          activeView === 'hotel'
-            ? 'Hotel'
-            : activeView === 'ngo'
-            ? 'NGO'
-            : 'All Platform'
-        }
-      />
+      {user && (
+        <NotificationDrawer
+          open={showNotifications}
+          onClose={() => setShowNotifications(false)}
+          notifications={visibleNotifications}
+          onMarkRead={store.markNotificationRead}
+          onMarkAllRead={() => store.markAllNotificationsRead()}
+          roleLabel={
+            user.role === 'hotel'
+              ? 'Hotel'
+              : user.role === 'ngo'
+              ? 'NGO'
+              : 'All Platform'
+          }
+        />
+      )}
 
-      <ScenarioGuideDrawer
-        open={showScenarioGuide}
-        onClose={() => setShowScenarioGuide(false)}
+      <AuthModal
+        open={authModal.open}
+        onClose={() => setAuthModal((prev) => ({ ...prev, open: false }))}
+        initialMode={authModal.mode}
+        initialRoleHint={authModal.roleHint}
         store={store}
-        onNavigate={handleNavigate}
         onToast={showToast}
       />
 

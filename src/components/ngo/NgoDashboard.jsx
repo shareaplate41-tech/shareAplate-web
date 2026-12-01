@@ -7,7 +7,6 @@ import {
   XCircle,
   PackageCheck,
   Settings,
-  UserPlus,
   Info,
   Phone,
   ShieldCheck,
@@ -36,12 +35,10 @@ import { filterNotificationsForView } from '../../engine/notificationEngine.js';
 export function NgoDashboard({
   store,
   selectedNgoId,
-  setSelectedNgoId,
   onToast,
 }) {
   const {
     state,
-    registerNgo,
     updateNgoProfile,
     respondToOffer,
     confirmCollection,
@@ -49,12 +46,14 @@ export function NgoDashboard({
 
   const activeNgo = state.ngos.find((n) => n.id === selectedNgoId) || state.ngos[0];
   const capacityInfo = useMemo(
-    () => getNgoCapacityUsage(activeNgo, state.allocations),
+    () =>
+      activeNgo
+        ? getNgoCapacityUsage(activeNgo, state.allocations)
+        : { usedMeals: 0, dailyCapacity: 0, remainingCapacity: 0 },
     [activeNgo, state.allocations]
   );
 
   const [showProfileModal, setShowProfileModal] = useState(false);
-  const [showRegisterModal, setShowRegisterModal] = useState(false);
   const [partialOffer, setPartialOffer] = useState(null);
   const [partialQty, setPartialQty] = useState(20);
   const [rejectOffer, setRejectOffer] = useState(null);
@@ -70,58 +69,69 @@ export function NgoDashboard({
 
   const ngoOffers = useMemo(
     () =>
-      state.offers.filter(
-        (o) => o.ngoId === activeNgo.id && o.status === 'pending'
-      ),
-    [state.offers, activeNgo.id]
+      activeNgo
+        ? state.offers.filter(
+            (o) => o.ngoId === activeNgo.id && o.status === 'pending'
+          )
+        : [],
+    [state.offers, activeNgo]
   );
 
   const activePickups = useMemo(
     () =>
-      state.allocations.filter(
-        (a) => a.ngoId === activeNgo.id && a.status === 'accepted'
-      ),
-    [state.allocations, activeNgo.id]
+      activeNgo
+        ? state.allocations.filter(
+            (a) => a.ngoId === activeNgo.id && a.status === 'accepted'
+          )
+        : [],
+    [state.allocations, activeNgo]
   );
 
   const historyAllocs = useMemo(
     () =>
-      state.allocations.filter(
-        (a) =>
-          a.ngoId === activeNgo.id &&
-          (a.status === 'collected' || a.status === 'cancelled_shortfall')
-      ),
-    [state.allocations, activeNgo.id]
+      activeNgo
+        ? state.allocations.filter(
+            (a) =>
+              a.ngoId === activeNgo.id &&
+              (a.status === 'collected' || a.status === 'cancelled_shortfall')
+          )
+        : [],
+    [state.allocations, activeNgo]
   );
 
   const pastOffers = useMemo(
     () =>
-      state.offers.filter(
-        (o) =>
-          o.ngoId === activeNgo.id &&
-          ['rejected', 'expired', 'superseded'].includes(o.status)
-      ),
-    [state.offers, activeNgo.id]
+      activeNgo
+        ? state.offers.filter(
+            (o) =>
+              o.ngoId === activeNgo.id &&
+              ['rejected', 'expired', 'superseded'].includes(o.status)
+          )
+        : [],
+    [state.offers, activeNgo]
   );
 
   const ngoNotifications = useMemo(
-    () => filterNotificationsForView(state.notifications, 'ngo', activeNgo.id),
-    [state.notifications, activeNgo.id]
+    () =>
+      activeNgo
+        ? filterNotificationsForView(state.notifications, 'ngo', activeNgo.id)
+        : [],
+    [state.notifications, activeNgo]
   );
 
   // Profile form
-  const [profileForm, setProfileForm] = useState(activeNgo);
+  const [profileForm, setProfileForm] = useState(activeNgo || {});
   const openProfile = () => {
     setProfileForm(activeNgo);
     setShowProfileModal(true);
   };
-  const handleSaveProfile = (e) => {
+  const handleSaveProfile = async (e) => {
     e.preventDefault();
     if (!profileForm.name?.trim() || !profileForm.neighborhood?.trim() || !profileForm.address?.trim() || !profileForm.contactName?.trim()) {
       onToast('Please fill all required NGO profile fields.', 'warning');
       return;
     }
-    updateNgoProfile(activeNgo.id, {
+    await updateNgoProfile(activeNgo.id, {
       ...profileForm,
       name: profileForm.name.trim(),
       neighborhood: profileForm.neighborhood.trim(),
@@ -135,47 +145,12 @@ export function NgoDashboard({
     onToast('NGO profile & capacity updated.', 'success');
   };
 
-  // Register NGO form
-  const [regForm, setRegForm] = useState({
-    name: '',
-    neighborhood: CITY_ZONES[0].name,
-    address: '',
-    contactName: '',
-    phone: '',
-    dailyCapacity: 90,
-    dailyRequirement: 80,
-    foodPreferences: ['Prepared Meals', 'Bakery & Bread'],
-    coordinates: CITY_ZONES[0].coordinates,
-  });
-  const handleRegisterNgo = (e) => {
-    e.preventDefault();
-    const created = registerNgo(regForm);
-    if (!created) {
-      onToast('Please enter valid non-empty NGO details.', 'warning');
-      return;
-    }
-    setSelectedNgoId(created.id);
-    setShowRegisterModal(false);
-    setRegForm({
-      name: '',
-      neighborhood: CITY_ZONES[0].name,
-      address: '',
-      contactName: '',
-      phone: '',
-      dailyCapacity: 90,
-      dailyRequirement: 80,
-      foodPreferences: ['Prepared Meals', 'Bakery & Bread'],
-      coordinates: CITY_ZONES[0].coordinates,
-    });
-    onToast(`Registered new NGO: ${created.name}`, 'success');
-  };
-
   const toggleCategory = (list, cat) =>
     list.includes(cat) ? list.filter((c) => c !== cat) : [...list, cat];
 
-  const handleQuickAccept = (offer) => {
-    const res = respondToOffer(offer.id, 'accept');
-    onToast(res.message, res.ok ? 'success' : 'danger');
+  const handleQuickAccept = async (offer) => {
+    const res = await respondToOffer(offer.id, 'accept');
+    onToast(res.message || 'Offer updated.', res.ok ? 'success' : 'danger');
   };
 
   const openPartialModal = (offer) => {
@@ -190,9 +165,9 @@ export function NgoDashboard({
     setPartialOffer(offer);
   };
 
-  const handlePartialSubmit = (e) => {
+  const handlePartialSubmit = async (e) => {
     e.preventDefault();
-    const res = respondToOffer(partialOffer.id, 'partial', {
+    const res = await respondToOffer(partialOffer.id, 'partial', {
       quantity: Number(partialQty),
     });
     if (!res.ok) {
@@ -206,9 +181,9 @@ export function NgoDashboard({
     );
   };
 
-  const handleRejectSubmit = (e) => {
+  const handleRejectSubmit = async (e) => {
     e.preventDefault();
-    const res = respondToOffer(rejectOffer.id, 'reject', {
+    const res = await respondToOffer(rejectOffer.id, 'reject', {
       rejectionReason: rejectReason,
     });
     setRejectOffer(null);
@@ -225,9 +200,9 @@ export function NgoDashboard({
     setCollectAlloc(alloc);
   };
 
-  const handleConfirmCollection = (e) => {
+  const handleConfirmCollection = async (e) => {
     e.preventDefault();
-    const res = confirmCollection(collectAlloc.id, safetyInspection);
+    const res = await confirmCollection(collectAlloc.id, safetyInspection);
     if (!res.ok) {
       onToast(res.message, 'warning');
       return;
@@ -236,9 +211,17 @@ export function NgoDashboard({
     onToast('Collection confirmed & logged! Admin analytics updated.', 'success');
   };
 
+  if (!activeNgo) {
+    return (
+      <div className="p-8 text-center text-sm text-slate-500">
+        Loading your NGO portal...
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-6">
-      {/* Top Bar: NGO Selector */}
+      {/* Top Bar: Signed-in NGO Header */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 bg-white p-5 rounded-2xl border border-slate-200 shadow-xs">
         <div className="flex items-start sm:items-center gap-3.5">
           <div className="w-11 h-11 rounded-xl bg-sky-50 border border-sky-200 text-sky-700 flex items-center justify-center shrink-0">
@@ -246,24 +229,12 @@ export function NgoDashboard({
           </div>
           <div>
             <div className="flex flex-wrap items-center gap-2">
-              <label
-                htmlFor="ngo-select"
-                className="text-xs font-semibold uppercase tracking-wider text-slate-500"
-              >
-                Active NGO Account:
-              </label>
-              <select
-                id="ngo-select"
-                value={activeNgo.id}
-                onChange={(e) => setSelectedNgoId(e.target.value)}
-                className="text-sm font-bold text-slate-900 bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1 focus:outline-none focus:ring-2 focus:ring-emerald-500"
-              >
-                {state.ngos.map((n) => (
-                  <option key={n.id} value={n.id}>
-                    {n.name} ({n.neighborhood})
-                  </option>
-                ))}
-              </select>
+              <h1 className="text-base sm:text-lg font-bold text-slate-900">
+                {activeNgo.name}
+              </h1>
+              <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-sky-50 text-sky-700 border border-sky-200">
+                {activeNgo.neighborhood}
+              </span>
             </div>
             <div className="text-xs text-slate-500 mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
               <span className="inline-flex items-center gap-1">
@@ -287,13 +258,6 @@ export function NgoDashboard({
           >
             <Settings className="w-3.5 h-3.5" />
             Manage Capacity & Preferences
-          </button>
-          <button
-            onClick={() => setShowRegisterModal(true)}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 cursor-pointer"
-          >
-            <UserPlus className="w-3.5 h-3.5" />
-            Register NGO
           </button>
         </div>
       </div>
@@ -982,7 +946,8 @@ export function NgoDashboard({
             </label>
             <div className="flex flex-wrap gap-2">
               {FOOD_CATEGORIES.map((cat) => {
-                const active = profileForm.foodPreferences.includes(cat);
+                const prefs = profileForm.foodPreferences || [];
+                const active = prefs.includes(cat);
                 return (
                   <button
                     key={cat}
@@ -990,7 +955,7 @@ export function NgoDashboard({
                     onClick={() =>
                       setProfileForm({
                         ...profileForm,
-                        foodPreferences: toggleCategory(profileForm.foodPreferences, cat),
+                        foodPreferences: toggleCategory(prefs, cat),
                       })
                     }
                     className={`px-2.5 py-1 rounded-lg text-xs font-medium border cursor-pointer ${
@@ -1018,175 +983,6 @@ export function NgoDashboard({
               className="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer"
             >
               Save NGO Profile
-            </button>
-          </div>
-        </form>
-      </Modal>
-
-      {/* Modal: Register NGO */}
-      <Modal
-        open={showRegisterModal}
-        onClose={() => setShowRegisterModal(false)}
-        title="Register New NGO / Relief Organization"
-      >
-        <form onSubmit={handleRegisterNgo} className="space-y-3">
-          <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">
-              Organization Name
-            </label>
-            <input
-              required
-              placeholder="e.g. Compassionate Plates Foundation"
-              value={regForm.name}
-              onChange={(e) => setRegForm({ ...regForm, name: e.target.value })}
-              className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
-            />
-          </div>
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
-                Area Zone (for Distance Matching)
-              </label>
-              <select
-                value={
-                  CITY_ZONES.find(
-                    (z) =>
-                      z.coordinates.lat === regForm.coordinates?.lat &&
-                      z.coordinates.lng === regForm.coordinates?.lng
-                  )?.name || CITY_ZONES[0].name
-                }
-                onChange={(e) => {
-                  const zone = CITY_ZONES.find((z) => z.name === e.target.value);
-                  if (zone) {
-                    setRegForm({
-                      ...regForm,
-                      neighborhood: zone.name.replace(/\s*\(.*\)$/, ''),
-                      coordinates: zone.coordinates,
-                    });
-                  }
-                }}
-                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
-              >
-                {CITY_ZONES.map((z) => (
-                  <option key={z.name} value={z.name}>
-                    {z.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
-                Contact Name
-              </label>
-              <input
-                required
-                placeholder="Coordinator"
-                value={regForm.contactName}
-                onChange={(e) =>
-                  setRegForm({ ...regForm, contactName: e.target.value })
-                }
-                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
-              />
-            </div>
-          </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
-                Receiving Address
-              </label>
-              <input
-                required
-                placeholder="Street address"
-                value={regForm.address}
-                onChange={(e) => setRegForm({ ...regForm, address: e.target.value })}
-                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
-                Phone
-              </label>
-              <input
-                required
-                placeholder="+91 99001 00000"
-                value={regForm.phone}
-                onChange={(e) => setRegForm({ ...regForm, phone: e.target.value })}
-                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
-              />
-            </div>
-          </div>
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
-                Daily Receiving Capacity
-              </label>
-              <input
-                type="number"
-                min={10}
-                value={regForm.dailyCapacity}
-                onChange={(e) =>
-                  setRegForm({ ...regForm, dailyCapacity: e.target.value })
-                }
-                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
-                Daily Meal Requirement
-              </label>
-              <input
-                type="number"
-                min={10}
-                value={regForm.dailyRequirement}
-                onChange={(e) =>
-                  setRegForm({ ...regForm, dailyRequirement: e.target.value })
-                }
-                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
-              />
-            </div>
-          </div>
-          <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-              Food Preferences
-            </label>
-            <div className="flex flex-wrap gap-2">
-              {FOOD_CATEGORIES.map((cat) => {
-                const active = regForm.foodPreferences.includes(cat);
-                return (
-                  <button
-                    key={cat}
-                    type="button"
-                    onClick={() =>
-                      setRegForm({
-                        ...regForm,
-                        foodPreferences: toggleCategory(regForm.foodPreferences, cat),
-                      })
-                    }
-                    className={`px-2.5 py-1 rounded-lg text-xs font-medium border cursor-pointer ${
-                      active
-                        ? 'bg-emerald-600 text-white border-emerald-600'
-                        : 'bg-white text-slate-600 border-slate-300'
-                    }`}
-                  >
-                    {cat}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-          <div className="flex justify-end gap-2 pt-2">
-            <button
-              type="button"
-              onClick={() => setShowRegisterModal(false)}
-              className="px-4 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600 cursor-pointer"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              className="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer"
-            >
-              Register & Switch NGO
             </button>
           </div>
         </form>

@@ -22,6 +22,7 @@ import {
   Activity,
   Info,
   Radar,
+  ShieldAlert,
 } from 'lucide-react';
 import {
   Card,
@@ -36,8 +37,8 @@ import {
 } from '../../engine/allocationEngine.js';
 import { generateDemandSurplusForecast } from '../../engine/forecastEngine.js';
 
-export function AdminDashboard({ store }) {
-  const { state } = store;
+export function AdminDashboard({ store, onToast }) {
+  const { state, testDoubleAllocationGuard } = store;
   const [statusFilter, setStatusFilter] = useState('all');
   const [directoryTab, setDirectoryTab] = useState('donations'); // 'donations' | 'hotels' | 'ngos' | 'logs'
 
@@ -336,6 +337,7 @@ export function AdminDashboard({ store }) {
                   <th className="py-3 px-4">Kitchen Confirm</th>
                   <th className="py-3 px-4">Radius & Deadline</th>
                   <th className="py-3 px-4">Status</th>
+                  <th className="py-3 px-4">Audit</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 text-xs">
@@ -388,6 +390,23 @@ export function AdminDashboard({ store }) {
                             </span>
                           )}
                         </div>
+                      </td>
+                      <td className="py-3.5 px-4">
+                        {!l.unallocatedExpired && l.status !== 'unclaimed' && l.status !== 'collected' && (
+                          <button
+                            onClick={async () => {
+                              const res = await testDoubleAllocationGuard(l.id);
+                              if (res && !res.ok && onToast) {
+                                onToast(res.message, 'warning');
+                              }
+                            }}
+                            className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-semibold border border-rose-200 bg-rose-50/70 hover:bg-rose-100 text-rose-700 cursor-pointer"
+                            title="Test double-allocation protection on this listing"
+                          >
+                            <ShieldAlert className="w-3 h-3" />
+                            Test Guard
+                          </button>
+                        )}
                       </td>
                     </tr>
                   );

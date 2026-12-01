@@ -9,24 +9,12 @@ import {
   Radar,
   Scale,
   CheckCircle2,
-  PlayCircle,
   Clock,
+  UserPlus,
 } from 'lucide-react';
 import { Card } from '../ui/Primitives.jsx';
 
-export function LandingPage({
-  state,
-  onSelectView,
-  onOpenScenarioGuide,
-  onLaunchScenarioAQuick,
-}) {
-  const totalCollectedMeals = state.allocations
-    .filter((a) => a.status === 'collected')
-    .reduce((sum, a) => sum + a.quantity, 0);
-  const totalReservedMeals = state.allocations
-    .filter((a) => a.status === 'accepted')
-    .reduce((sum, a) => sum + a.quantity, 0);
-
+export function LandingPage({ publicStats, onOpenAuth }) {
   return (
     <div className="space-y-10 pb-12">
       {/* Hero */}
@@ -46,39 +34,39 @@ export function LandingPage({
           </h1>
 
           <p className="mt-4 text-base sm:text-lg text-emerald-100/90 max-w-2xl leading-relaxed">
-            ShareAplate (FoodBridge AI) connects hotels and restaurants with verified NGOs through
-            transparent distance, preference, and capacity matching. Supports partial
-            fulfillment, automatic redistribution, radius expansion, and atomic quantity locking.
+            ShareAplate connects hotels and restaurants directly with verified relief NGOs
+            across devices in real time. Publish surplus meals, match by distance and capacity,
+            prevent double allocation, and coordinate verified pickups before closing.
           </p>
 
           <div className="mt-7 flex flex-wrap items-center gap-3">
             <button
-              onClick={onLaunchScenarioAQuick}
-              className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-emerald-950 font-bold text-sm shadow-sm transition-colors cursor-pointer"
-            >
-              <PlayCircle className="w-4 h-4" />
-              Run 10-Step Demo Scenario
-            </button>
-            <button
-              onClick={() => onSelectView('hotel')}
-              className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-white text-slate-900 hover:bg-emerald-50 font-semibold text-sm transition-colors cursor-pointer"
+              onClick={() => onOpenAuth('login', 'hotel')}
+              className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-white text-slate-900 hover:bg-emerald-50 font-bold text-sm shadow-sm transition-colors cursor-pointer"
             >
               <Building2 className="w-4 h-4 text-emerald-700" />
-              Hotel / Donor Portal
+              Hotel / Donor Sign In
             </button>
             <button
-              onClick={() => onSelectView('ngo')}
+              onClick={() => onOpenAuth('login', 'ngo')}
+              className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-emerald-950 font-bold text-sm transition-colors cursor-pointer"
+            >
+              <HeartHandshake className="w-4 h-4" />
+              NGO / Receiver Sign In
+            </button>
+            <button
+              onClick={() => onOpenAuth('register-hotel', 'hotel')}
               className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-white/10 hover:bg-white/20 border border-white/25 text-white font-semibold text-sm transition-colors cursor-pointer"
             >
-              <HeartHandshake className="w-4 h-4 text-emerald-300" />
-              NGO / Receiver Portal
+              <UserPlus className="w-4 h-4 text-emerald-300" />
+              Register Organization
             </button>
             <button
-              onClick={() => onSelectView('admin')}
+              onClick={() => onOpenAuth('login', 'admin')}
               className="inline-flex items-center gap-2 px-4 py-3 rounded-xl bg-white/10 hover:bg-white/20 border border-white/25 text-white font-semibold text-sm transition-colors cursor-pointer"
             >
               <BarChart3 className="w-4 h-4 text-emerald-300" />
-              Admin Analytics
+              Admin Portal
             </button>
           </div>
 
@@ -86,25 +74,25 @@ export function LandingPage({
           <div className="mt-9 grid grid-cols-2 sm:grid-cols-4 gap-3 pt-7 border-t border-white/15">
             <div>
               <p className="text-2xl sm:text-3xl font-extrabold tabular-nums">
-                {state.hotels.length}
+                {publicStats.partnerHotels}
               </p>
               <p className="text-xs text-emerald-200 mt-0.5">Partner Hotels</p>
             </div>
             <div>
               <p className="text-2xl sm:text-3xl font-extrabold tabular-nums">
-                {state.ngos.length}
+                {publicStats.verifiedNgos}
               </p>
               <p className="text-xs text-emerald-200 mt-0.5">Verified Relief NGOs</p>
             </div>
             <div>
               <p className="text-2xl sm:text-3xl font-extrabold tabular-nums">
-                {totalCollectedMeals}
+                {publicStats.totalCollectedMeals}
               </p>
               <p className="text-xs text-emerald-200 mt-0.5">Meals Collected Today</p>
             </div>
             <div>
               <p className="text-2xl sm:text-3xl font-extrabold tabular-nums">
-                {totalReservedMeals}
+                {publicStats.totalReservedMeals}
               </p>
               <p className="text-xs text-emerald-200 mt-0.5">Meals Reserved for Pickup</p>
             </div>
@@ -119,18 +107,26 @@ export function LandingPage({
             <div className="w-11 h-11 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-700 flex items-center justify-center mb-4">
               <Building2 className="w-5 h-5" />
             </div>
-            <h2 className="text-lg font-bold text-slate-900">Hotel / Donor</h2>
+            <h2 className="text-lg font-bold text-slate-900">For Hotels &amp; Restaurants</h2>
             <p className="mt-2 text-sm text-slate-600 leading-relaxed">
-              List expected surplus before closing, track real-time NGO partial acceptances,
-              confirm actual available meals prior to dispatch, and avoid end-of-night waste.
+              List expected surplus before closing, attach visual reference photos, confirm
+              actual kitchen portions before dispatch, and track verified NGO pickups.
             </p>
           </div>
-          <button
-            onClick={() => onSelectView('hotel')}
-            className="mt-5 inline-flex items-center gap-1.5 text-sm font-semibold text-emerald-700 hover:text-emerald-800 cursor-pointer"
-          >
-            Enter Hotel Dashboard <ArrowRight className="w-4 h-4" />
-          </button>
+          <div className="mt-5 flex items-center gap-4">
+            <button
+              onClick={() => onOpenAuth('login', 'hotel')}
+              className="inline-flex items-center gap-1.5 text-sm font-semibold text-emerald-700 hover:text-emerald-800 cursor-pointer"
+            >
+              Hotel Sign In <ArrowRight className="w-4 h-4" />
+            </button>
+            <button
+              onClick={() => onOpenAuth('register-hotel', 'hotel')}
+              className="text-xs font-semibold text-slate-600 hover:text-slate-900 cursor-pointer"
+            >
+              Register Hotel
+            </button>
+          </div>
         </Card>
 
         <Card className="p-6 flex flex-col justify-between hover:border-emerald-300 transition-colors">
@@ -138,18 +134,26 @@ export function LandingPage({
             <div className="w-11 h-11 rounded-xl bg-sky-50 border border-sky-200 text-sky-700 flex items-center justify-center mb-4">
               <HeartHandshake className="w-5 h-5" />
             </div>
-            <h2 className="text-lg font-bold text-slate-900">NGO / Receiver</h2>
+            <h2 className="text-lg font-bold text-slate-900">For Verified Relief NGOs</h2>
             <p className="mt-2 text-sm text-slate-600 leading-relaxed">
-              Configure capacity and food preferences, receive curated donor offers (hotels
-              initiate all offers), accept full or partial quantities, and verify pickup safety.
+              Configure your daily capacity and food preferences, receive curated donor offers,
+              accept full or partial quantities, and complete on-site food safety verification.
             </p>
           </div>
-          <button
-            onClick={() => onSelectView('ngo')}
-            className="mt-5 inline-flex items-center gap-1.5 text-sm font-semibold text-sky-700 hover:text-sky-800 cursor-pointer"
-          >
-            Enter NGO Dashboard <ArrowRight className="w-4 h-4" />
-          </button>
+          <div className="mt-5 flex items-center gap-4">
+            <button
+              onClick={() => onOpenAuth('login', 'ngo')}
+              className="inline-flex items-center gap-1.5 text-sm font-semibold text-sky-700 hover:text-sky-800 cursor-pointer"
+            >
+              NGO Sign In <ArrowRight className="w-4 h-4" />
+            </button>
+            <button
+              onClick={() => onOpenAuth('register-ngo', 'ngo')}
+              className="text-xs font-semibold text-slate-600 hover:text-slate-900 cursor-pointer"
+            >
+              Register NGO
+            </button>
+          </div>
         </Card>
 
         <Card className="p-6 flex flex-col justify-between hover:border-emerald-300 transition-colors">
@@ -157,17 +161,17 @@ export function LandingPage({
             <div className="w-11 h-11 rounded-xl bg-teal-50 border border-teal-200 text-teal-700 flex items-center justify-center mb-4">
               <BarChart3 className="w-5 h-5" />
             </div>
-            <h2 className="text-lg font-bold text-slate-900">Admin Control Tower</h2>
+            <h2 className="text-lg font-bold text-slate-900">Operations Control Tower</h2>
             <p className="mt-2 text-sm text-slate-600 leading-relaxed">
-              Monitor pending, accepted, collected, and unclaimed surplus across the city,
-              inspect engine logs, and review heuristic demand & surplus forecasts.
+              Monitor live surplus flows across all partner hotels and NGOs, inspect matching
+              audit logs, and review heuristic demand &amp; surplus forecasts.
             </p>
           </div>
           <button
-            onClick={() => onSelectView('admin')}
+            onClick={() => onOpenAuth('login', 'admin')}
             className="mt-5 inline-flex items-center gap-1.5 text-sm font-semibold text-teal-700 hover:text-teal-800 cursor-pointer"
           >
-            Open Admin Analytics <ArrowRight className="w-4 h-4" />
+            Admin Sign In <ArrowRight className="w-4 h-4" />
           </button>
         </Card>
       </section>
@@ -197,7 +201,7 @@ export function LandingPage({
             <div className="flex items-start gap-3 p-3 rounded-lg bg-slate-50 border border-slate-100">
               <Clock className="w-4 h-4 text-amber-600 mt-0.5 shrink-0" />
               <div>
-                <p className="font-semibold text-slate-900">Automatic Redistribution & Radius Expansion</p>
+                <p className="font-semibold text-slate-900">Automatic Redistribution &amp; Radius Expansion</p>
                 <p className="text-xs text-slate-500 mt-0.5">
                   Declined or partial offers automatically dispatch remaining meals to the next ranked NGOs, expanding radius 5 → 10 → 20 → 35 km when needed.
                 </p>
@@ -210,20 +214,14 @@ export function LandingPage({
           <div className="flex items-center justify-between mb-4">
             <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
               <ShieldCheck className="w-5 h-5 text-emerald-600" />
-              Safety & Allocation Safeguards
+              Safety &amp; Allocation Safeguards
             </h3>
-            <button
-              onClick={onOpenScenarioGuide}
-              className="text-xs font-semibold text-emerald-700 hover:underline cursor-pointer"
-            >
-              View Demo Checklist
-            </button>
           </div>
           <ul className="space-y-2.5 text-sm text-slate-600">
             <li className="flex items-start gap-2.5">
               <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
               <span>
-                <strong className="text-slate-900">No Double Allocation:</strong> Atomic quantity reservation prevents claiming more than remaining available meals or NGO daily capacity.
+                <strong className="text-slate-900">Server-Enforced Reservation Locking:</strong> Atomic quantity reservation prevents claiming more than remaining available meals or NGO daily capacity.
               </span>
             </li>
             <li className="flex items-start gap-2.5">
@@ -235,7 +233,7 @@ export function LandingPage({
             <li className="flex items-start gap-2.5">
               <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
               <span>
-                <strong className="text-slate-900">Independent Safety Checks:</strong> Hotels confirm actual quantity before pickup, and NGOs verify temperature & hygiene on site. AI never judges food edibility from photos.
+                <strong className="text-slate-900">Independent Safety Checks:</strong> Hotels confirm actual quantity before pickup, and NGOs verify temperature &amp; hygiene on site. AI never judges food edibility from photos.
               </span>
             </li>
           </ul>
