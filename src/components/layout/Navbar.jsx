@@ -1,6 +1,5 @@
 import React from 'react';
 import {
-  Leaf,
   Building2,
   HeartHandshake,
   BarChart3,
@@ -28,9 +27,11 @@ export function Navbar({
       <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
         {/* Brand */}
         <div className="flex items-center gap-2.5 text-left shrink-0">
-          <div className="w-9 h-9 rounded-xl bg-emerald-600 text-white flex items-center justify-center shadow-xs">
-            <Leaf className="w-5 h-5" />
-          </div>
+          <img
+            src="/logo.jpeg"
+            alt="ShareAplate logo"
+            className="w-10 h-10 rounded-xl object-cover border border-slate-200 shadow-xs shrink-0 bg-slate-950"
+          />
           <div>
             <div className="flex items-center gap-1.5">
               <span className="font-bold text-slate-900 tracking-tight text-base">

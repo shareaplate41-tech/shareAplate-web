@@ -22,22 +22,35 @@ export function LandingPage({ publicStats, onOpenAuth }) {
         <div className="absolute -right-24 -top-24 w-96 h-96 bg-emerald-500/20 rounded-full blur-3xl pointer-events-none" />
         <div className="absolute -left-20 -bottom-24 w-72 h-72 bg-teal-400/15 rounded-full blur-3xl pointer-events-none" />
 
-        <div className="relative z-10 max-w-4xl">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 border border-white/20 text-emerald-100 text-xs font-medium mb-5">
-            <Sparkles className="w-3.5 h-3.5 text-emerald-300" />
-            <span>ShareAplate · Powered by FoodBridge AI Coordination Engine</span>
+        <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-8">
+          <div className="max-w-3xl">
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 border border-white/20 text-emerald-100 text-xs font-medium mb-5">
+              <Sparkles className="w-3.5 h-3.5 text-emerald-300" />
+              <span>ShareAplate · Powered by FoodBridge AI Coordination Engine</span>
+            </div>
+
+            <h1 className="text-3xl sm:text-5xl font-extrabold tracking-tight leading-tight">
+              Rescue hotel surplus before closing time — with{' '}
+              <span className="text-emerald-300">intelligent NGO allocation</span>.
+            </h1>
+
+            <p className="mt-4 text-base sm:text-lg text-emerald-100/90 max-w-2xl leading-relaxed">
+              ShareAplate connects hotels and restaurants directly with verified relief NGOs
+              across devices in real time. Publish surplus meals, match by distance and capacity,
+              prevent double allocation, and coordinate verified pickups before closing.
+            </p>
           </div>
 
-          <h1 className="text-3xl sm:text-5xl font-extrabold tracking-tight leading-tight">
-            Rescue hotel surplus before closing time — with{' '}
-            <span className="text-emerald-300">intelligent NGO allocation</span>.
-          </h1>
+          <div className="shrink-0 hidden sm:flex justify-center">
+            <img
+              src="/logo.jpeg"
+              alt="ShareAplate — Share Food. Stop Waste. Spread Kindness."
+              className="w-56 lg:w-64 rounded-2xl border border-white/15 shadow-2xl object-contain bg-black"
+            />
+          </div>
+        </div>
 
-          <p className="mt-4 text-base sm:text-lg text-emerald-100/90 max-w-2xl leading-relaxed">
-            ShareAplate connects hotels and restaurants directly with verified relief NGOs
-            across devices in real time. Publish surplus meals, match by distance and capacity,
-            prevent double allocation, and coordinate verified pickups before closing.
-          </p>
+        <div className="relative z-10 max-w-4xl">
 
           <div className="mt-7 flex flex-wrap items-center gap-3">
             <button
