@@ -1,0 +1,77 @@
+export const FOOD_CATEGORIES = [
+  'Prepared Meals',
+  'Bakery & Bread',
+  'Produce & Salads',
+  'Dairy & Desserts',
+  'Packaged Dry Goods',
+];
+
+export const RADIUS_TIERS_KM = [5, 10, 20, 35];
+
+/**
+ * Calculate Haversine distance in kilometers between two { lat, lng } coordinates.
+ */
+export function calculateDistanceKm(coordA, coordB) {
+  if (!coordA || !coordB) return 999;
+  const toRad = (deg) => (deg * Math.PI) / 180;
+  const R = 6371;
+  const dLat = toRad(coordB.lat - coordA.lat);
+  const dLng = toRad(coordB.lng - coordA.lng);
+  const a =
+    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+    Math.cos(toRad(coordA.lat)) *
+      Math.cos(toRad(coordB.lat)) *
+      Math.sin(dLng / 2) *
+      Math.sin(dLng / 2);
+  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  return Math.round(R * c * 10) / 10;
+}
+
+/**
+ * Convert "HH:MM" 24-hour string into minutes from midnight.
+ */
+export function timeStringToMinutes(timeStr) {
+  if (!timeStr || typeof timeStr !== 'string' || !timeStr.includes(':')) return 0;
+  const [h, m] = timeStr.split(':').map(Number);
+  return (Number.isFinite(h) ? h : 0) * 60 + (Number.isFinite(m) ? m : 0);
+}
+
+/**
+ * Convert minutes from midnight (wrapped 0..1439) to "HH:MM" 24-hour string.
+ */
+export function minutesToTimeString(totalMinutes) {
+  const normalized = ((Math.round(totalMinutes) % 1440) + 1440) % 1440;
+  const h = Math.floor(normalized / 60);
+  const m = normalized % 60;
+  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+}
+
+/**
+ * Format "HH:MM" into human-readable "9:30 PM".
+ */
+export function formatDisplayTime(timeStr) {
+  if (!timeStr) return '—';
+  const mins = timeStringToMinutes(timeStr);
+  const h24 = Math.floor(mins / 60);
+  const m = mins % 60;
+  const period = h24 >= 12 ? 'PM' : 'AM';
+  const h12 = h24 % 12 === 0 ? 12 : h24 % 12;
+  return `${h12}:${String(m).padStart(2, '0')} ${period}`;
+}
+
+/**
+ * Compute minutes remaining from simMinutes until target "HH:MM" (handles past-midnight deadlines).
+ */
+export function minutesRemaining(simMinutes, targetTimeStr) {
+  const target = timeStringToMinutes(targetTimeStr);
+  // Handle cross-midnight windows cleanly:
+  // - Evening sim time (>=12:00) with early-morning deadline (<06:00) -> next day (+1440)
+  // - Early-morning sim time (<06:00) with previous-evening deadline (>=12:00) -> past (-1440)
+  let diff = target - simMinutes;
+  if (simMinutes >= 720 && target < 360) {
+    diff += 1440;
+  } else if (simMinutes < 360 && target >= 720) {
+    diff -= 1440;
+  }
+  return diff;
+}
