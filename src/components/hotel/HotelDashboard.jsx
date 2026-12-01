@@ -24,6 +24,7 @@ import {
 } from '../ui/Primitives.jsx';
 import {
   FOOD_CATEGORIES,
+  CITY_ZONES,
   formatDisplayTime,
   minutesRemaining,
 } from '../../engine/geo.js';
@@ -156,6 +157,10 @@ export function HotelDashboard({
         independentlyCheckedByHotel: newForm.independentlyCheckedByHotel,
       },
     });
+    if (!id) {
+      onToast('Please enter a valid batch title, pickup location, and positive meal quantity.', 'warning');
+      return;
+    }
     setShowCreateModal(false);
     setInspectListingId(id);
     onToast(
@@ -210,8 +215,17 @@ export function HotelDashboard({
   };
   const handleSaveProfile = (e) => {
     e.preventDefault();
+    if (!profileForm.name?.trim() || !profileForm.neighborhood?.trim() || !profileForm.address?.trim() || !profileForm.contactName?.trim()) {
+      onToast('Please fill all required hotel profile fields.', 'warning');
+      return;
+    }
     updateHotelProfile(activeHotel.id, {
       ...profileForm,
+      name: profileForm.name.trim(),
+      neighborhood: profileForm.neighborhood.trim(),
+      address: profileForm.address.trim(),
+      contactName: profileForm.contactName.trim(),
+      phone: (profileForm.phone || '').trim(),
       typicalDailySurplus: Number(profileForm.typicalDailySurplus),
     });
     setShowProfileModal(false);
@@ -221,28 +235,34 @@ export function HotelDashboard({
   // Register New Hotel State
   const [regForm, setRegForm] = useState({
     name: '',
-    neighborhood: '',
+    neighborhood: CITY_ZONES[0].name,
     address: '',
     contactName: '',
     phone: '',
     closingTime: '22:30',
     typicalDailySurplus: 70,
     primaryCategories: ['Prepared Meals'],
+    coordinates: CITY_ZONES[0].coordinates,
   });
   const handleRegisterHotel = (e) => {
     e.preventDefault();
     const created = registerHotel(regForm);
+    if (!created) {
+      onToast('Please enter valid non-empty hotel details.', 'warning');
+      return;
+    }
     setSelectedHotelId(created.id);
     setShowRegisterModal(false);
     setRegForm({
       name: '',
-      neighborhood: '',
+      neighborhood: CITY_ZONES[0].name,
       address: '',
       contactName: '',
       phone: '',
       closingTime: '22:30',
       typicalDailySurplus: 70,
       primaryCategories: ['Prepared Meals'],
+      coordinates: CITY_ZONES[0].coordinates,
     });
     onToast(`Registered new donor: ${created.name}`, 'success');
   };
@@ -540,6 +560,7 @@ export function HotelDashboard({
                     </button>
 
                     {q.remainingQty > 0 &&
+                      !listing.unallocatedExpired &&
                       listing.status !== 'unclaimed' &&
                       listing.searchRadiusKm < 35 && (
                         <button
@@ -558,7 +579,9 @@ export function HotelDashboard({
                         </button>
                       )}
 
-                    {listing.status !== 'unclaimed' && listing.status !== 'collected' && (
+                    {!listing.unallocatedExpired &&
+                      listing.status !== 'unclaimed' &&
+                      listing.status !== 'collected' && (
                       <button
                         onClick={() => {
                           const res = testDoubleAllocationGuard(listing.id);
@@ -1004,16 +1027,35 @@ export function HotelDashboard({
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1">
-                Neighborhood
+                Area Zone (for Distance Matching)
               </label>
-              <input
-                required
-                value={profileForm.neighborhood}
-                onChange={(e) =>
-                  setProfileForm({ ...profileForm, neighborhood: e.target.value })
+              <select
+                value={
+                  CITY_ZONES.find(
+                    (z) =>
+                      z.coordinates.lat === profileForm.coordinates?.lat &&
+                      z.coordinates.lng === profileForm.coordinates?.lng
+                  )?.name || ''
                 }
+                onChange={(e) => {
+                  const zone = CITY_ZONES.find((z) => z.name === e.target.value);
+                  if (zone) {
+                    setProfileForm({
+                      ...profileForm,
+                      neighborhood: zone.name.replace(/\s*\(.*\)$/, ''),
+                      coordinates: zone.coordinates,
+                    });
+                  }
+                }}
                 className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
-              />
+              >
+                <option value="">Keep current coordinates</option>
+                {CITY_ZONES.map((z) => (
+                  <option key={z.name} value={z.name}>
+                    {z.name}
+                  </option>
+                ))}
+              </select>
             </div>
             <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1">
@@ -1159,17 +1201,34 @@ export function HotelDashboard({
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1">
-                Neighborhood
+                Area Zone (for Distance Matching)
               </label>
-              <input
-                required
-                placeholder="e.g. Jayanagar"
-                value={regForm.neighborhood}
-                onChange={(e) =>
-                  setRegForm({ ...regForm, neighborhood: e.target.value })
+              <select
+                value={
+                  CITY_ZONES.find(
+                    (z) =>
+                      z.coordinates.lat === regForm.coordinates?.lat &&
+                      z.coordinates.lng === regForm.coordinates?.lng
+                  )?.name || CITY_ZONES[0].name
                 }
+                onChange={(e) => {
+                  const zone = CITY_ZONES.find((z) => z.name === e.target.value);
+                  if (zone) {
+                    setRegForm({
+                      ...regForm,
+                      neighborhood: zone.name.replace(/\s*\(.*\)$/, ''),
+                      coordinates: zone.coordinates,
+                    });
+                  }
+                }}
                 className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
-              />
+              >
+                {CITY_ZONES.map((z) => (
+                  <option key={z.name} value={z.name}>
+                    {z.name}
+                  </option>
+                ))}
+              </select>
             </div>
             <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1">

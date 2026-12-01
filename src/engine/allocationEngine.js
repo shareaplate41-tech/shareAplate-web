@@ -55,10 +55,18 @@ export function getNgoCapacityUsage(ngo, allocations) {
  * Derive authoritative listing status from quantities and lifecycle flags.
  */
 export function deriveListingStatus(listing, allocations) {
-  if (listing.status === 'unclaimed') {
-    return 'unclaimed';
-  }
   const q = getListingQuantities(listing, allocations);
+  const expiredRemainder = Boolean(listing.unallocatedExpired || listing.status === 'unclaimed');
+
+  if (expiredRemainder) {
+    if (q.totalCommitted === 0) {
+      return 'unclaimed';
+    }
+    if (q.reservedQty === 0 && q.collectedQty > 0) {
+      return 'collected';
+    }
+    return 'partially_allocated';
+  }
 
   if (q.baseAvailable > 0 && q.collectedQty >= q.baseAvailable && q.remainingQty === 0) {
     return 'collected';
@@ -93,11 +101,11 @@ export function validateAndReserveAllocation({
     };
   }
 
-  if (listing.status === 'unclaimed' || listing.status === 'collected') {
+  if (listing.unallocatedExpired || listing.status === 'unclaimed' || listing.status === 'collected') {
     return {
       ok: false,
       errorType: 'LISTING_CLOSED',
-      message: `This donation is already marked ${listing.status} and cannot accept new reservations.`,
+      message: `This donation is already closed (${listing.unallocatedExpired ? 'deadline expired' : listing.status}) and cannot accept new reservations.`,
     };
   }
 

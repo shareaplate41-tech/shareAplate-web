@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useCallback } from 'react';
+import React, { useState, useMemo, useCallback, Suspense, lazy } from 'react';
 import { CheckCircle2, AlertTriangle, Info, XCircle } from 'lucide-react';
 import { FoodBridgeProvider, useFoodBridgeStore } from './store/useFoodBridgeStore.jsx';
 import { Navbar } from './components/layout/Navbar.jsx';
@@ -6,9 +6,14 @@ import { NotificationDrawer } from './components/layout/NotificationDrawer.jsx';
 import { LandingPage } from './components/landing/LandingPage.jsx';
 import { HotelDashboard } from './components/hotel/HotelDashboard.jsx';
 import { NgoDashboard } from './components/ngo/NgoDashboard.jsx';
-import { AdminDashboard } from './components/admin/AdminDashboard.jsx';
 import { ScenarioGuideDrawer } from './components/scenario/ScenarioGuideDrawer.jsx';
 import { filterNotificationsForView } from './engine/notificationEngine.js';
+
+const AdminDashboard = lazy(() =>
+  import('./components/admin/AdminDashboard.jsx').then((m) => ({
+    default: m.AdminDashboard,
+  }))
+);
 
 function FoodBridgeShell() {
   const store = useFoodBridgeStore();
@@ -120,7 +125,17 @@ function FoodBridgeShell() {
           />
         )}
 
-        {activeView === 'admin' && <AdminDashboard store={store} />}
+        {activeView === 'admin' && (
+          <Suspense
+            fallback={
+              <div className="p-8 text-center text-sm text-slate-500">
+                Loading Admin Control Tower & Analytics...
+              </div>
+            }
+          >
+            <AdminDashboard store={store} />
+          </Suspense>
+        )}
       </main>
 
       <NotificationDrawer

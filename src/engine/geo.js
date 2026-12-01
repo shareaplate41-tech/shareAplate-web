@@ -8,6 +8,21 @@ export const FOOD_CATEGORIES = [
 
 export const RADIUS_TIERS_KM = [5, 10, 20, 35];
 
+export const CITY_ZONES = [
+  { name: 'MG Road Central', coordinates: { lat: 12.9716, lng: 77.5946 } },
+  { name: 'Indiranagar West', coordinates: { lat: 12.981, lng: 77.605 } },
+  { name: 'Ulsoor West', coordinates: { lat: 12.978, lng: 77.601 } },
+  { name: 'Richmond Circle', coordinates: { lat: 12.9612, lng: 77.583 } },
+  { name: 'Shantinagar', coordinates: { lat: 12.952, lng: 77.576 } },
+  { name: 'Koramangala', coordinates: { lat: 12.938, lng: 77.624 } },
+  { name: 'Malleshwaram', coordinates: { lat: 12.992, lng: 77.571 } },
+  { name: 'Domlur', coordinates: { lat: 12.955, lng: 77.642 } },
+  { name: 'Banaswadi (~7.5 km)', coordinates: { lat: 13.025, lng: 77.638 } },
+  { name: 'HSR Sector 2 (~12 km)', coordinates: { lat: 12.89, lng: 77.665 } },
+  { name: 'Whitefield (~16 km)', coordinates: { lat: 12.9698, lng: 77.75 } },
+  { name: 'Yelahanka New Town (~21 km)', coordinates: { lat: 13.115, lng: 77.72 } },
+];
+
 /**
  * Calculate Haversine distance in kilometers between two { lat, lng } coordinates.
  */

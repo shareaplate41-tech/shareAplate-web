@@ -167,7 +167,11 @@ export function getNextRadiusTier(currentRadiusKm) {
  */
 export function selectNgosForOfferDispatch(listing, ngos, allocations, offers, maxBatch = 3) {
   const quantities = getListingQuantities(listing, allocations);
-  if (quantities.remainingQty <= 0 || ['unclaimed', 'collected', 'expired'].includes(listing.status)) {
+  if (
+    quantities.remainingQty <= 0 ||
+    listing.unallocatedExpired ||
+    ['unclaimed', 'collected', 'expired'].includes(listing.status)
+  ) {
     return { dispatches: [], shouldExpandRadius: false, nextRadiusKm: null };
   }
 
@@ -210,12 +214,9 @@ export function selectNgosForOfferDispatch(listing, ngos, allocations, offers, m
   }
 
   const dispatches = [];
-  let targetCoverage = quantities.remainingQty;
   for (const candidate of freshEligible) {
-    if (dispatches.length >= maxBatch && targetCoverage <= 0) break;
     if (dispatches.length >= maxBatch) break;
     dispatches.push(candidate);
-    targetCoverage -= candidate.recommendedAllocation;
   }
 
   return {

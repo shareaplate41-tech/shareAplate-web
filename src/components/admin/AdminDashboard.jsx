@@ -63,7 +63,7 @@ export function AdminDashboard({ store }) {
       totalMeals += q.baseAvailable;
       collectedMeals += q.collectedQty;
       acceptedMeals += q.reservedQty;
-      if (l.status === 'unclaimed') {
+      if (l.status === 'unclaimed' || l.unallocatedExpired) {
         unclaimedMeals += q.remainingQty;
       } else {
         pendingMeals += q.remainingQty;
@@ -81,7 +81,7 @@ export function AdminDashboard({ store }) {
       }
       byCategory[l.foodCategory].collected += q.collectedQty;
       byCategory[l.foodCategory].reserved += q.reservedQty;
-      if (l.status === 'unclaimed') {
+      if (l.status === 'unclaimed' || l.unallocatedExpired) {
         byCategory[l.foodCategory].unclaimed += q.remainingQty;
       } else {
         byCategory[l.foodCategory].open += q.remainingQty;
@@ -112,14 +112,17 @@ export function AdminDashboard({ store }) {
   const filteredListings = useMemo(() => {
     if (statusFilter === 'all') return state.listings;
     if (statusFilter === 'pending') {
-      return state.listings.filter((l) =>
-        ['searching', 'partially_allocated'].includes(l.status)
+      return state.listings.filter(
+        (l) => !l.unallocatedExpired && ['searching', 'partially_allocated'].includes(l.status)
       );
     }
     if (statusFilter === 'accepted') {
       return state.listings.filter((l) =>
         ['partially_allocated', 'fully_allocated'].includes(l.status)
       );
+    }
+    if (statusFilter === 'unclaimed') {
+      return state.listings.filter((l) => l.status === 'unclaimed' || l.unallocatedExpired);
     }
     return state.listings.filter((l) => l.status === statusFilter);
   }, [state.listings, statusFilter]);
@@ -377,7 +380,14 @@ export function AdminDashboard({ store }) {
                         <span>{formatDisplayTime(l.collectionDeadline)}</span>
                       </td>
                       <td className="py-3.5 px-4">
-                        <StatusBadge status={l.status} />
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <StatusBadge status={l.status} />
+                          {l.unallocatedExpired && l.status !== 'unclaimed' && (
+                            <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200">
+                              Remainder Unclaimed
+                            </span>
+                          )}
+                        </div>
                       </td>
                     </tr>
                   );

@@ -11,7 +11,7 @@ import {
   Radar,
   RotateCcw,
 } from 'lucide-react';
-import { getListingQuantities } from '../../engine/allocationEngine.js';
+import { getListingQuantities, getNgoCapacityUsage } from '../../engine/allocationEngine.js';
 
 export function ScenarioGuideDrawer({
   open,
@@ -51,6 +51,19 @@ export function ScenarioGuideDrawer({
   const ngoAAlloc = scenarioAllocs.find((a) => a.ngoId === 'ngo-a');
   const ngoBAlloc = scenarioAllocs.find((a) => a.ngoId === 'ngo-b');
   const anyCollected = scenarioAllocs.some((a) => a.status === 'collected');
+  const ngoA = state.ngos.find((n) => n.id === 'ngo-a');
+  const ngoB = state.ngos.find((n) => n.id === 'ngo-b');
+  const ngoACap = ngoA ? getNgoCapacityUsage(ngoA, state.allocations) : { remainingCapacity: 0 };
+  const ngoBCap = ngoB ? getNgoCapacityUsage(ngoB, state.allocations) : { remainingCapacity: 0 };
+  const capacityConflictForScenario =
+    (!ngoAAlloc && ngoACap.remainingCapacity < 40) ||
+    (!ngoBAlloc && ngoBCap.remainingCapacity < 20);
+
+  const nextReceiverOffer = scenarioOffers.find(
+    (o) =>
+      !['ngo-a', 'ngo-b'].includes(o.ngoId) &&
+      ['pending', 'accepted', 'partial_accepted', 'collected'].includes(o.status)
+  );
 
   const steps = [
     {
@@ -99,9 +112,14 @@ export function ScenarioGuideDrawer({
               if (off) {
                 const res = respondToOffer(off.id, 'partial', { quantity: 40 });
                 onNavigate('ngo', { ngoId: 'ngo-a' });
-                onToast(res.message, res.ok ? 'success' : 'danger');
+                onToast(
+                  res.ok
+                    ? res.message
+                    : `${res.message} Tip: click "Reset Demo State" below to start fresh.`,
+                  res.ok ? 'success' : 'danger'
+                );
               } else {
-                onToast('Ensure Hotel A listing is created first.', 'warning');
+                onToast('Ensure Hotel A listing is created first (or reset demo state if NGO A capacity was already used).', 'warning');
               }
             }
           : null,
@@ -161,11 +179,12 @@ export function ScenarioGuideDrawer({
       num: 7,
       title: 'Platform continues searching for remaining 40 meals',
       done: Boolean(
-        scenarioListing &&
-          scenarioOffers.some((o) => o.ngoId === 'ngo-c' && ['pending', 'accepted', 'partial_accepted', 'collected'].includes(o.status))
+        scenarioListing?.actualConfirmed &&
+          (nextReceiverOffer || (scenarioQ && scenarioQ.remainingQty === 0))
       ),
-      actionLabel: 'Open Sunrise Trust',
-      onAction: () => onNavigate('ngo', { ngoId: 'ngo-c' }),
+      actionLabel: nextReceiverOffer ? 'Open Next NGO' : 'Open Sunrise Trust',
+      onAction: () =>
+        onNavigate('ngo', { ngoId: nextReceiverOffer?.ngoId || 'ngo-c' }),
     },
     {
       num: 8,
@@ -242,6 +261,26 @@ export function ScenarioGuideDrawer({
         <div className="flex-1 overflow-y-auto p-5 space-y-6">
           {/* Primary 10-Step Flow */}
           <section className="space-y-3">
+            {capacityConflictForScenario && (
+              <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-950 flex items-center justify-between gap-2">
+                <div>
+                  <p className="font-bold">NGO Capacity Already Used in Earlier Actions</p>
+                  <p className="text-[11px] text-amber-800 mt-0.5">
+                    NGO A has {ngoACap.remainingCapacity} meals open (needs 40); NGO B has{' '}
+                    {ngoBCap.remainingCapacity} open (needs 20).
+                  </p>
+                </div>
+                <button
+                  onClick={() => {
+                    resetToSeed();
+                    onToast('Demo state reset cleanly. Ready to run the 10-step scenario!', 'info');
+                  }}
+                  className="px-2.5 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-[11px] font-bold shrink-0 cursor-pointer"
+                >
+                  Reset &amp; Run Fresh
+                </button>
+              </div>
+            )}
             <div className="flex items-center justify-between gap-2">
               <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500">
                 10-Step Core Scenario
