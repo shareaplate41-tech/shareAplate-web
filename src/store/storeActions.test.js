@@ -57,7 +57,8 @@ describe('ShareAplate Store Actions & Workflows', () => {
   it('runs the full 10-step Hotel A -> NGO A/B -> actual confirm -> search -> collection flow', () => {
     let state = createSeedState();
 
-    // 1. Hotel A lists 100 meals
+    // 1. Hotel A lists 100 meals (with optional visual reference photo)
+    const sampleImg = 'data:image/jpeg;base64,/9j/4AAQSkZJRg==';
     const created = createSurplusListingAction(state, {
       hotelId: 'hotel-a',
       title: 'Grand Horizon Banquet 100',
@@ -68,9 +69,22 @@ describe('ShareAplate Store Actions & Workflows', () => {
       closingTime: '23:00',
       collectionDeadline: '22:30',
       location: '42 Horizon Avenue, MG Road Central',
+      photoUrl: sampleImg,
     });
     expect(created.ok).toBe(true);
     state = created.state;
+    expect(state.listings.find((l) => l.id === created.listingId)?.photoUrl).toBe(sampleImg);
+
+    // Non-image photoUrl values are sanitized to null
+    const badPhoto = createSurplusListingAction(state, {
+      hotelId: 'hotel-2',
+      title: 'Test Sanitized Photo',
+      foodCategory: 'Prepared Meals',
+      expectedQuantity: 20,
+      photoUrl: 'javascript:alert(1)',
+    });
+    expect(badPhoto.ok).toBe(true);
+    expect(badPhoto.state.listings.find((l) => l.id === badPhoto.listingId)?.photoUrl).toBeNull();
 
     // 2. Offers dispatched to NGO A and NGO B (covering 100 meals: 45 + 60)
     const offerA = state.offers.find(

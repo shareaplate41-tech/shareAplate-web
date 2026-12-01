@@ -248,6 +248,9 @@ export function createSurplusListingAction(prev, listingInput) {
     return { ok: false, message: 'Valid title, pickup location, and positive meal quantity are required.', state: prev };
   }
 
+  const rawPhoto = typeof listingInput.photoUrl === 'string' ? listingInput.photoUrl.trim() : '';
+  const photoUrl = rawPhoto.startsWith('data:image/') ? rawPhoto : null;
+
   const newListing = {
     id: makeId('list'),
     hotelId: listingInput.hotelId,
@@ -266,6 +269,7 @@ export function createSurplusListingAction(prev, listingInput) {
     status: 'searching',
     createdAt: timeStr,
     notes: listingInput.notes?.trim() || '',
+    photoUrl,
     deadlineWarningSent: false,
     unallocatedExpired: false,
     safetyChecklist: listingInput.safetyChecklist || {

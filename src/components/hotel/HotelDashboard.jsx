@@ -12,6 +12,8 @@ import {
   ShieldAlert,
   Sparkles,
   Utensils,
+  Camera,
+  Trash2,
 } from 'lucide-react';
 import {
   Card,
@@ -34,6 +36,39 @@ import {
   planMultiNgoSplit,
 } from '../../engine/matchingEngine.js';
 import { filterNotificationsForView } from '../../engine/notificationEngine.js';
+
+function compressPhotoToDataUrl(file) {
+  return new Promise((resolve, reject) => {
+    if (!file || !file.type?.startsWith('image/')) {
+      reject(new Error('Please select a valid image file (JPG, PNG, or WebP).'));
+      return;
+    }
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('Failed to read image file.'));
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = () => reject(new Error('Unsupported or corrupted image file.'));
+      img.onload = () => {
+        const maxSide = 640;
+        const scale = Math.min(1, maxSide / Math.max(img.width, img.height, 1));
+        const width = Math.max(1, Math.round(img.width * scale));
+        const height = Math.max(1, Math.round(img.height * scale));
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          resolve(reader.result);
+          return;
+        }
+        ctx.drawImage(img, 0, 0, width, height);
+        resolve(canvas.toDataURL('image/jpeg', 0.72));
+      };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  });
+}
 
 export function HotelDashboard({
   store,
@@ -105,6 +140,7 @@ export function HotelDashboard({
     collectionDeadline: '22:30',
     location: activeHotel.address,
     notes: 'Hygienically packed in food-grade cambros. Independent safety verified.',
+    photoUrl: '',
     hygienicStorage: true,
     safeTemperature: true,
     labelledAllergens: true,
@@ -125,12 +161,26 @@ export function HotelDashboard({
       collectionDeadline: '22:30',
       location: activeHotel.address,
       notes: 'Stored in insulated containers. Staff ready at service entrance.',
+      photoUrl: '',
       hygienicStorage: true,
       safeTemperature: true,
       labelledAllergens: true,
       independentlyCheckedByHotel: true,
     });
     setShowCreateModal(true);
+  };
+
+  const handlePhotoSelect = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const dataUrl = await compressPhotoToDataUrl(file);
+      setNewForm((prev) => ({ ...prev, photoUrl: dataUrl }));
+    } catch (err) {
+      onToast(err.message || 'Could not attach photo.', 'warning');
+    } finally {
+      e.target.value = '';
+    }
   };
 
   const handleCreateSubmit = (e) => {
@@ -150,6 +200,7 @@ export function HotelDashboard({
       collectionDeadline: newForm.collectionDeadline,
       location: newForm.location,
       notes: newForm.notes,
+      photoUrl: newForm.photoUrl,
       safetyChecklist: {
         hygienicStorage: newForm.hygienicStorage,
         safeTemperature: newForm.safeTemperature,
@@ -422,35 +473,44 @@ export function HotelDashboard({
               return (
                 <Card key={listing.id} className="p-5 space-y-4">
                   <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
-                    <div>
-                      <div className="flex flex-wrap items-center gap-2">
-                        <h3 className="text-base font-bold text-slate-900">
-                          {listing.title}
-                        </h3>
-                        <StatusBadge status={listing.status} />
+                    <div className="flex items-start gap-3 min-w-0">
+                      {listing.photoUrl && (
+                        <img
+                          src={listing.photoUrl}
+                          alt={listing.title}
+                          className="w-16 h-16 rounded-xl object-cover border border-slate-200 shrink-0"
+                        />
+                      )}
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <h3 className="text-base font-bold text-slate-900">
+                            {listing.title}
+                          </h3>
+                          <StatusBadge status={listing.status} />
+                        </div>
+                        <p className="text-xs text-slate-500 mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
+                          <span className="font-medium text-emerald-700">
+                            {listing.foodCategory}
+                          </span>
+                          <span>Prepared: {formatDisplayTime(listing.preparedTime)}</span>
+                          <span>
+                            Deadline: <strong>{formatDisplayTime(listing.collectionDeadline)}</strong>{' '}
+                            {listing.status !== 'collected' && listing.status !== 'unclaimed' && (
+                              <span
+                                className={
+                                  minsLeft <= 45 ? 'text-rose-600 font-semibold' : 'text-slate-500'
+                                }
+                              >
+                                ({minsLeft > 0 ? `${minsLeft}m left` : 'Due'})
+                              </span>
+                            )}
+                          </span>
+                          <span className="inline-flex items-center gap-1 text-sky-700 font-medium">
+                            <Radar className="w-3.5 h-3.5" />
+                            Radius: {listing.searchRadiusKm} km
+                          </span>
+                        </p>
                       </div>
-                      <p className="text-xs text-slate-500 mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
-                        <span className="font-medium text-emerald-700">
-                          {listing.foodCategory}
-                        </span>
-                        <span>Prepared: {formatDisplayTime(listing.preparedTime)}</span>
-                        <span>
-                          Deadline: <strong>{formatDisplayTime(listing.collectionDeadline)}</strong>{' '}
-                          {listing.status !== 'collected' && listing.status !== 'unclaimed' && (
-                            <span
-                              className={
-                                minsLeft <= 45 ? 'text-rose-600 font-semibold' : 'text-slate-500'
-                              }
-                            >
-                              ({minsLeft > 0 ? `${minsLeft}m left` : 'Due'})
-                            </span>
-                          )}
-                        </span>
-                        <span className="inline-flex items-center gap-1 text-sky-700 font-medium">
-                          <Radar className="w-3.5 h-3.5" />
-                          Radius: {listing.searchRadiusKm} km
-                        </span>
-                      </p>
                     </div>
 
                     <div className="flex items-center gap-2 shrink-0">
@@ -769,6 +829,48 @@ export function HotelDashboard({
               placeholder="e.g. Insulated steel cambros at service gate"
               className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
             />
+          </div>
+
+          <div className="space-y-2">
+            <label className="block text-xs font-semibold text-slate-700">
+              Food Reference Photo for NGOs (Optional)
+            </label>
+            {newForm.photoUrl ? (
+              <div className="flex items-center gap-3 p-2.5 rounded-xl border border-slate-200 bg-slate-50">
+                <img
+                  src={newForm.photoUrl}
+                  alt="Uploaded surplus preview"
+                  className="w-20 h-16 rounded-lg object-cover border border-slate-200 shrink-0"
+                />
+                <div className="flex-1 min-w-0">
+                  <p className="text-xs font-semibold text-slate-800">
+                    Photo attached (visual reference only)
+                  </p>
+                  <p className="text-[11px] text-slate-500">
+                    Helps NGOs see food type and packaging. Never analyzed by AI.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setNewForm((prev) => ({ ...prev, photoUrl: '' }))}
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-rose-200 bg-white hover:bg-rose-50 text-rose-700 text-xs font-semibold cursor-pointer shrink-0"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  Remove
+                </button>
+              </div>
+            ) : (
+              <label className="flex items-center justify-center gap-2 p-3 rounded-xl border border-dashed border-slate-300 bg-slate-50/70 hover:bg-slate-100/70 text-xs font-medium text-slate-700 cursor-pointer transition-colors">
+                <Camera className="w-4 h-4 text-emerald-600 shrink-0" />
+                <span>Upload photo of food trays / containers (visual preview for NGOs)</span>
+                <input
+                  type="file"
+                  accept="image/*"
+                  onChange={handlePhotoSelect}
+                  className="hidden"
+                />
+              </label>
+            )}
           </div>
 
           <div className="bg-amber-50 border border-amber-200 rounded-xl p-3.5 space-y-2">

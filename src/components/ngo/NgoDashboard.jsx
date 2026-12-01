@@ -60,6 +60,7 @@ export function NgoDashboard({
   const [rejectOffer, setRejectOffer] = useState(null);
   const [rejectReason, setRejectReason] = useState('Vehicle / courier unavailable');
   const [collectAlloc, setCollectAlloc] = useState(null);
+  const [photoPreview, setPhotoPreview] = useState(null);
   const [safetyInspection, setSafetyInspection] = useState({
     temperatureOk: true,
     hygieneOk: true,
@@ -431,6 +432,31 @@ export function NgoDashboard({
                       )}
                     </div>
 
+                    {listing.photoUrl && (
+                      <div className="flex items-center gap-3 p-2.5 rounded-xl bg-white border border-slate-200">
+                        <button
+                          type="button"
+                          onClick={() => setPhotoPreview({ title: listing.title, url: listing.photoUrl, hotelName: hotel?.name })}
+                          className="shrink-0 cursor-pointer group relative overflow-hidden rounded-lg border border-slate-200"
+                          title="Click to enlarge food reference photo"
+                        >
+                          <img
+                            src={listing.photoUrl}
+                            alt={listing.title}
+                            className="w-24 h-18 object-cover group-hover:scale-105 transition-transform"
+                          />
+                        </button>
+                        <div className="min-w-0">
+                          <p className="text-xs font-semibold text-slate-800">
+                            Donor Visual Reference Photo (Click to enlarge)
+                          </p>
+                          <p className="text-[11px] text-slate-500 mt-0.5">
+                            Shows food type and packaging only. Independently check temperature &amp; quality on arrival.
+                          </p>
+                        </div>
+                      </div>
+                    )}
+
                     <div className="flex flex-wrap items-center gap-2">
                       <button
                         onClick={() => handleQuickAccept(offer)}
@@ -478,26 +504,42 @@ export function NgoDashboard({
                 return (
                   <Card key={alloc.id} className="p-5 space-y-3">
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                      <div>
-                        <div className="flex flex-wrap items-center gap-2">
-                          <h3 className="text-sm font-bold text-slate-900">
-                            {listing.title}
-                          </h3>
-                          <StatusBadge status={alloc.status} />
-                          {listing.actualConfirmed ? (
-                            <span className="text-[11px] font-semibold px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200">
-                              Actual Qty Confirmed by Hotel
-                            </span>
-                          ) : (
-                            <span className="text-[11px] font-semibold px-2 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200">
-                              Awaiting Hotel Actual Confirmation
-                            </span>
-                          )}
+                      <div className="flex items-start gap-3 min-w-0">
+                        {listing.photoUrl && (
+                          <button
+                            type="button"
+                            onClick={() => setPhotoPreview({ title: listing.title, url: listing.photoUrl, hotelName: hotel?.name })}
+                            className="shrink-0 cursor-pointer rounded-lg overflow-hidden border border-slate-200"
+                            title="View food reference photo"
+                          >
+                            <img
+                              src={listing.photoUrl}
+                              alt={listing.title}
+                              className="w-14 h-14 object-cover"
+                            />
+                          </button>
+                        )}
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <h3 className="text-sm font-bold text-slate-900">
+                              {listing.title}
+                            </h3>
+                            <StatusBadge status={alloc.status} />
+                            {listing.actualConfirmed ? (
+                              <span className="text-[11px] font-semibold px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                Actual Qty Confirmed by Hotel
+                              </span>
+                            ) : (
+                              <span className="text-[11px] font-semibold px-2 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200">
+                                Awaiting Hotel Actual Confirmation
+                              </span>
+                            )}
+                          </div>
+                          <p className="text-xs text-slate-500 mt-1">
+                            Reserved: <strong className="text-slate-900">{alloc.quantity} meals</strong> ·
+                            Donor: {hotel?.name}
+                          </p>
                         </div>
-                        <p className="text-xs text-slate-500 mt-1">
-                          Reserved: <strong className="text-slate-900">{alloc.quantity} meals</strong> ·
-                          Donor: {hotel?.name}
-                        </p>
                       </div>
 
                       <button
@@ -1148,6 +1190,29 @@ export function NgoDashboard({
             </button>
           </div>
         </form>
+      </Modal>
+      {/* Modal: Donor Food Photo Preview */}
+      <Modal
+        open={Boolean(photoPreview)}
+        onClose={() => setPhotoPreview(null)}
+        title={photoPreview?.title || 'Donor Visual Reference'}
+        subtitle={
+          photoPreview?.hotelName
+            ? `Uploaded by ${photoPreview.hotelName} · Visual reference only (not AI-certified)`
+            : 'Visual reference only (not AI-certified)'
+        }
+        maxWidth="max-w-xl"
+      >
+        {photoPreview && (
+          <div className="space-y-3">
+            <img
+              src={photoPreview.url}
+              alt={photoPreview.title}
+              className="w-full max-h-[60vh] object-contain rounded-xl border border-slate-200 bg-slate-50"
+            />
+            <SafetyDisclaimerBanner compact />
+          </div>
+        )}
       </Modal>
     </div>
   );
