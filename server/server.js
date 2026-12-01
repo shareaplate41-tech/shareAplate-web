@@ -326,6 +326,45 @@ export function createApp({ dbPath, enableBackgroundClock = true } = {}) {
     });
   });
 
+  app.post('/api/ngo/allocations/:id/location', requireAuth, requireRole('ngo'), async (req, res) => {
+    const { lat, lng, active = true } = req.body || {};
+    const parsedLat = Number(lat);
+    const parsedLng = Number(lng);
+    if (active && (!Number.isFinite(parsedLat) || !Number.isFinite(parsedLng))) {
+      return res.status(400).json({ ok: false, message: 'Valid GPS coordinates (lat, lng) are required.' });
+    }
+
+    const out = await dbManager.mutate((prev) => {
+      const alloc = prev.allocations.find((a) => a.id === req.params.id);
+      if (!alloc || alloc.ngoId !== req.user.entityId) {
+        return { ok: false, status: 404, message: 'Allocation not found for your NGO.' };
+      }
+      if (alloc.status !== 'accepted') {
+        return { ok: false, status: 400, message: 'Live location sharing is only available for active pickups.' };
+      }
+      const nextLive = active
+        ? {
+            lat: parsedLat,
+            lng: parsedLng,
+            updatedAt: new Date().toISOString(),
+            active: true,
+          }
+        : null;
+      return {
+        ok: true,
+        db: {
+          ...prev,
+          allocations: prev.allocations.map((a) =>
+            a.id === req.params.id ? { ...a, liveLocation: nextLive } : a
+          ),
+        },
+      };
+    });
+
+    if (!out.ok) return res.status(out.status || 400).json({ ok: false, message: out.message });
+    res.json({ ok: true, state: getScopedStateForUser(dbManager.getDb(), req.user) });
+  });
+
   // Notifications
   app.post('/api/notifications/:id/read', requireAuth, async (req, res) => {
     await dbManager.mutate((prev) => ({

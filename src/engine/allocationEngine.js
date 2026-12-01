@@ -295,6 +295,7 @@ export function confirmPickupCollection({
           ...a,
           status: 'collected',
           collectedAt: simTimeStr,
+          liveLocation: null,
           safetyInspection: {
             ...safetyInspection,
             verifiedAt: simTimeStr,

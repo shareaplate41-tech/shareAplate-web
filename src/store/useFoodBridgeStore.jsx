@@ -252,6 +252,16 @@ export function FoodBridgeProvider({ children }) {
     return res;
   }, [fetchPublicStats]);
 
+  const updatePickupLocation = useCallback(async (allocationId, payload) => {
+    const res = await apiRequest(`/api/ngo/allocations/${allocationId}/location`, {
+      method: 'POST',
+      token: tokenRef.current,
+      body: payload,
+    });
+    if (res.ok && res.state) setState(res.state);
+    return res;
+  }, []);
+
   const markNotificationRead = useCallback(async (notifId) => {
     const res = await apiRequest(`/api/notifications/${notifId}/read`, {
       method: 'POST',
@@ -323,6 +333,7 @@ export function FoodBridgeProvider({ children }) {
     updateNgoProfile,
     respondToOffer,
     confirmCollection,
+    updatePickupLocation,
     markNotificationRead,
     markAllNotificationsRead,
     advanceSimulationTime,

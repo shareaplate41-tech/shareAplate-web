@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useRef, useEffect } from 'react';
 import {
   HeartHandshake,
   MapPin,
@@ -11,6 +11,8 @@ import {
   Phone,
   ShieldCheck,
   AlertTriangle,
+  Navigation,
+  ExternalLink,
 } from 'lucide-react';
 import {
   Card,
@@ -25,6 +27,7 @@ import {
   CITY_ZONES,
   formatDisplayTime,
   minutesRemaining,
+  getCurrentGpsCoordinates,
 } from '../../engine/geo.js';
 import {
   getListingQuantities,
@@ -42,6 +45,7 @@ export function NgoDashboard({
     updateNgoProfile,
     respondToOffer,
     confirmCollection,
+    updatePickupLocation,
   } = store;
 
   const activeNgo = state.ngos.find((n) => n.id === selectedNgoId) || state.ngos[0];
@@ -60,6 +64,63 @@ export function NgoDashboard({
   const [rejectReason, setRejectReason] = useState('Vehicle / courier unavailable');
   const [collectAlloc, setCollectAlloc] = useState(null);
   const [photoPreview, setPhotoPreview] = useState(null);
+  const [sharingAllocId, setSharingAllocId] = useState(null);
+  const watchIdRef = useRef(null);
+  const lastSentAtRef = useRef(0);
+
+  const stopLiveLocation = async (allocId = sharingAllocId) => {
+    if (watchIdRef.current !== null && typeof navigator !== 'undefined' && navigator.geolocation) {
+      navigator.geolocation.clearWatch(watchIdRef.current);
+      watchIdRef.current = null;
+    }
+    setSharingAllocId(null);
+    if (allocId) {
+      await updatePickupLocation(allocId, { active: false });
+    }
+  };
+
+  useEffect(() => {
+    return () => {
+      if (watchIdRef.current !== null && typeof navigator !== 'undefined' && navigator.geolocation) {
+        navigator.geolocation.clearWatch(watchIdRef.current);
+      }
+    };
+  }, []);
+
+  const toggleLiveLocation = async (alloc) => {
+    if (sharingAllocId === alloc.id) {
+      await stopLiveLocation(alloc.id);
+      onToast('Stopped live GPS sharing.', 'info');
+      return;
+    }
+    if (typeof navigator === 'undefined' || !navigator.geolocation) {
+      onToast('Browser geolocation is not supported on this device.', 'warning');
+      return;
+    }
+    if (watchIdRef.current !== null) {
+      navigator.geolocation.clearWatch(watchIdRef.current);
+      watchIdRef.current = null;
+    }
+    setSharingAllocId(alloc.id);
+    lastSentAtRef.current = 0;
+
+    watchIdRef.current = navigator.geolocation.watchPosition(
+      async (pos) => {
+        const now = Date.now();
+        if (now - lastSentAtRef.current < 4000) return;
+        lastSentAtRef.current = now;
+        const lat = Math.round(pos.coords.latitude * 100000) / 100000;
+        const lng = Math.round(pos.coords.longitude * 100000) / 100000;
+        await updatePickupLocation(alloc.id, { lat, lng, active: true });
+      },
+      (err) => {
+        onToast(err.message || 'Location permission denied.', 'warning');
+        stopLiveLocation(alloc.id);
+      },
+      { enableHighAccuracy: true, maximumAge: 5000, timeout: 10000 }
+    );
+    onToast('Sharing live pickup GPS location with the donor hotel!', 'success');
+  };
   const [safetyInspection, setSafetyInspection] = useState({
     temperatureOk: true,
     hygieneOk: true,
@@ -206,6 +267,9 @@ export function NgoDashboard({
     if (!res.ok) {
       onToast(res.message, 'warning');
       return;
+    }
+    if (sharingAllocId === collectAlloc.id) {
+      await stopLiveLocation(null);
     }
     setCollectAlloc(null);
     onToast('Collection confirmed & logged! Admin analytics updated.', 'success');
@@ -506,23 +570,54 @@ export function NgoDashboard({
                         </div>
                       </div>
 
-                      <button
-                        onClick={() => openCollectModal(alloc)}
-                        className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold cursor-pointer shrink-0 ${
-                          listing.actualConfirmed
-                            ? 'bg-teal-600 hover:bg-teal-700 text-white'
-                            : 'bg-slate-100 hover:bg-slate-200 text-slate-700'
-                        }`}
-                      >
-                        <PackageCheck className="w-4 h-4" />
-                        Confirm Collection
-                      </button>
+                      <div className="flex flex-wrap items-center gap-2 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => toggleLiveLocation(alloc)}
+                          className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold border cursor-pointer ${
+                            sharingAllocId === alloc.id || alloc.liveLocation?.active
+                              ? 'bg-emerald-50 border-emerald-300 text-emerald-800'
+                              : 'bg-white border-slate-200 hover:bg-slate-50 text-slate-700'
+                          }`}
+                        >
+                          <Navigation className="w-3.5 h-3.5" />
+                          {sharingAllocId === alloc.id || alloc.liveLocation?.active
+                            ? 'Stop Live GPS'
+                            : 'Share Live GPS'}
+                        </button>
+                        <button
+                          onClick={() => openCollectModal(alloc)}
+                          className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold cursor-pointer shrink-0 ${
+                            listing.actualConfirmed
+                              ? 'bg-teal-600 hover:bg-teal-700 text-white'
+                              : 'bg-slate-100 hover:bg-slate-200 text-slate-700'
+                          }`}
+                        >
+                          <PackageCheck className="w-4 h-4" />
+                          Confirm Collection
+                        </button>
+                      </div>
                     </div>
 
                     <div className="grid sm:grid-cols-3 gap-2 text-xs text-slate-600 bg-slate-50 p-3 rounded-xl border border-slate-100">
                       <span className="flex items-center gap-1.5">
                         <MapPin className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                        {listing.location}
+                        <span>
+                          {listing.location}
+                          {listing.coordinates && (
+                            <>
+                              {' '}
+                              <a
+                                href={`https://www.openstreetmap.org/?mlat=${listing.coordinates.lat}&mlon=${listing.coordinates.lng}#map=16/${listing.coordinates.lat}/${listing.coordinates.lng}`}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="inline-flex items-center gap-0.5 font-semibold text-sky-700 hover:underline"
+                              >
+                                Map <ExternalLink className="w-2.5 h-2.5" />
+                              </a>
+                            </>
+                          )}
+                        </span>
                       </span>
                       <span className="flex items-center gap-1.5">
                         <Clock className="w-3.5 h-3.5 text-slate-400 shrink-0" />
@@ -533,6 +628,20 @@ export function NgoDashboard({
                         {hotel?.contactName} · {hotel?.phone}
                       </span>
                     </div>
+
+                    {(sharingAllocId === alloc.id || alloc.liveLocation?.active) && (
+                      <div className="flex items-center justify-between text-xs text-emerald-900 bg-emerald-50 px-3 py-2 rounded-lg border border-emerald-200">
+                        <span className="inline-flex items-center gap-1.5 font-semibold">
+                          <Navigation className="w-3.5 h-3.5 text-emerald-600 animate-pulse" />
+                          Live GPS active — sharing your approach coordinates with {hotel?.name || 'the hotel'}
+                        </span>
+                        {alloc.liveLocation?.lat && (
+                          <span className="font-mono text-[11px] text-emerald-700">
+                            {alloc.liveLocation.lat}, {alloc.liveLocation.lng}
+                          </span>
+                        )}
+                      </div>
+                    )}
 
                     {alloc.shortfallNote && (
                       <div className="flex items-start gap-2 text-xs text-amber-900 bg-amber-50 p-2.5 rounded-lg border border-amber-200">
@@ -882,9 +991,27 @@ export function NgoDashboard({
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
-                Area Zone (for Distance Matching)
-              </label>
+              <div className="flex items-center justify-between mb-1">
+                <label className="block text-xs font-semibold text-slate-700">
+                  Area Zone (for Distance Matching)
+                </label>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    try {
+                      const coords = await getCurrentGpsCoordinates();
+                      setProfileForm((prev) => ({ ...prev, coordinates: coords }));
+                      onToast(`GPS locked: ${coords.lat}, ${coords.lng}`, 'success');
+                    } catch (err) {
+                      onToast(err.message, 'warning');
+                    }
+                  }}
+                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-sky-700 hover:underline cursor-pointer"
+                >
+                  <Navigation className="w-3 h-3" />
+                  Use Current GPS
+                </button>
+              </div>
               <select
                 value={
                   CITY_ZONES.find(

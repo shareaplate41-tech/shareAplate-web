@@ -160,7 +160,30 @@ describe('ShareAplate Full-Stack Express API', () => {
       ).then((r) => r.json());
       expect(confirmRes.ok).toBe(true);
 
-      // 9. NGO confirms collection with independent safety checklist
+      // 8.5 NGO shares live pickup GPS location and Hotel sees liveLocation on allocation
+      const locRes = await fetch(
+        `${baseUrl}/api/ngo/allocations/${acceptRes.allocation.id}/location`,
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${ngoReg.token}`,
+          },
+          body: JSON.stringify({ lat: 12.941, lng: 77.626, active: true }),
+        }
+      ).then((r) => r.json());
+      expect(locRes.ok).toBe(true);
+
+      const hotelLiveState = await fetch(`${baseUrl}/api/state`, {
+        headers: { Authorization: `Bearer ${hotelReg.token}` },
+      }).then((r) => r.json());
+      const trackedAlloc = hotelLiveState.state.allocations.find(
+        (a) => a.id === acceptRes.allocation.id
+      );
+      expect(trackedAlloc.liveLocation?.active).toBe(true);
+      expect(trackedAlloc.liveLocation?.lat).toBe(12.941);
+
+      // 9. NGO confirms collection with independent safety checklist (also clears liveLocation)
       const collectRes = await fetch(
         `${baseUrl}/api/ngo/allocations/${acceptRes.allocation.id}/collect`,
         {

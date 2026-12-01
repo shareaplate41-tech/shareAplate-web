@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
-import { Building2, HeartHandshake, Shield, LogIn, UserPlus, Sparkles } from 'lucide-react';
+import { Building2, HeartHandshake, Shield, LogIn, UserPlus, Sparkles, Navigation } from 'lucide-react';
 import { Modal } from '../ui/Primitives.jsx';
-import { CITY_ZONES, FOOD_CATEGORIES } from '../../engine/geo.js';
+import { CITY_ZONES, FOOD_CATEGORIES, getCurrentGpsCoordinates } from '../../engine/geo.js';
 
 export function AuthModal({
   open,
@@ -290,16 +290,34 @@ export function AuthModal({
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Area Zone
-                </label>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="block text-xs font-semibold text-slate-700">
+                    Area Zone
+                  </label>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      try {
+                        const coords = await getCurrentGpsCoordinates();
+                        setHotelForm((prev) => ({ ...prev, coordinates: coords }));
+                        onToast(`GPS locked: ${coords.lat}, ${coords.lng}`, 'success');
+                      } catch (err) {
+                        onToast(err.message, 'warning');
+                      }
+                    }}
+                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 hover:underline cursor-pointer"
+                  >
+                    <Navigation className="w-3 h-3" />
+                    Use Current GPS
+                  </button>
+                </div>
                 <select
                   value={
                     CITY_ZONES.find(
                       (z) =>
                         z.coordinates.lat === hotelForm.coordinates?.lat &&
                         z.coordinates.lng === hotelForm.coordinates?.lng
-                    )?.name || CITY_ZONES[0].name
+                    )?.name || ''
                   }
                   onChange={(e) => {
                     const zone = CITY_ZONES.find((z) => z.name === e.target.value);
@@ -313,6 +331,7 @@ export function AuthModal({
                   }}
                   className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
                 >
+                  <option value="">Custom GPS ({hotelForm.coordinates.lat}, {hotelForm.coordinates.lng})</option>
                   {CITY_ZONES.map((z) => (
                     <option key={z.name} value={z.name}>
                       {z.name}
@@ -454,16 +473,34 @@ export function AuthModal({
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Area Zone
-                </label>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="block text-xs font-semibold text-slate-700">
+                    Area Zone
+                  </label>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      try {
+                        const coords = await getCurrentGpsCoordinates();
+                        setNgoForm((prev) => ({ ...prev, coordinates: coords }));
+                        onToast(`GPS locked: ${coords.lat}, ${coords.lng}`, 'success');
+                      } catch (err) {
+                        onToast(err.message, 'warning');
+                      }
+                    }}
+                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-sky-700 hover:underline cursor-pointer"
+                  >
+                    <Navigation className="w-3 h-3" />
+                    Use Current GPS
+                  </button>
+                </div>
                 <select
                   value={
                     CITY_ZONES.find(
                       (z) =>
                         z.coordinates.lat === ngoForm.coordinates?.lat &&
                         z.coordinates.lng === ngoForm.coordinates?.lng
-                    )?.name || CITY_ZONES[0].name
+                    )?.name || ''
                   }
                   onChange={(e) => {
                     const zone = CITY_ZONES.find((z) => z.name === e.target.value);
@@ -477,6 +514,7 @@ export function AuthModal({
                   }}
                   className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
                 >
+                  <option value="">Custom GPS ({ngoForm.coordinates.lat}, {ngoForm.coordinates.lng})</option>
                   {CITY_ZONES.map((z) => (
                     <option key={z.name} value={z.name}>
                       {z.name}

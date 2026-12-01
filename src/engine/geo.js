@@ -90,3 +90,27 @@ export function minutesRemaining(simMinutes, targetTimeStr) {
   }
   return diff;
 }
+
+/**
+ * Request the device's current GPS coordinates via browser Geolocation API.
+ */
+export function getCurrentGpsCoordinates() {
+  return new Promise((resolve, reject) => {
+    if (typeof navigator === 'undefined' || !navigator.geolocation) {
+      reject(new Error('Browser geolocation is not supported on this device.'));
+      return;
+    }
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        resolve({
+          lat: Math.round(pos.coords.latitude * 100000) / 100000,
+          lng: Math.round(pos.coords.longitude * 100000) / 100000,
+        });
+      },
+      (err) => {
+        reject(new Error(err.message || 'Location permission denied.'));
+      },
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 10000 }
+    );
+  });
+}
